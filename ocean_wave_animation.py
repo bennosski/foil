@@ -32,9 +32,9 @@ def jonswap_spectrum(
 
 rng = np.random.default_rng(42)
 
-h_s = 1.8
+h_s = 1.0
 t_p = 4.0
-gamma = 1.0
+gamma = 3.0
 g = 9.81
 xmax = 20.0
 
@@ -52,9 +52,19 @@ amp = np.sqrt(2.0 * S_f * df)
 phases = rng.uniform(0.0, 2.0 * np.pi, size=freqs.size)
 
 
-def elevation(t: float) -> np.ndarray:
-    arg = k[:, None] * x[None, :] - omega[:, None] * t + phases[:, None]
-    return np.sum(amp[:, None] * np.cos(arg), axis=0)
+def surface_motion(
+    t: float,
+    depth: float = 0.0,
+    chop: float = 1.0,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return (x_displaced, elevation) at depth <= 0 (0.0 = free surface)."""
+    atten = np.exp(k * min(depth, 0.0))[:, None]
+    phase = k[:, None] * x[None, :] - omega[:, None] * t + phases[:, None]
+    scaled_amp = amp[:, None] * atten
+
+    eta = np.sum(scaled_amp * np.cos(phase), axis=0)
+    xi = chop * np.sum(scaled_amp * np.sin(phase), axis=0)
+    return x - xi, eta
 
 
 def main() -> None:
@@ -83,6 +93,18 @@ def main() -> None:
         default=4.0,
         help="GIF frames per second (default: 4.0 -> 120 frames / 30 s = 1x real-time)",
     )
+    parser.add_argument(
+        "--chop",
+        type=float,
+        default=1.0,
+        help="Horizontal orbital displacement scale factor (default: 1.0)",
+    )
+    parser.add_argument(
+        "--depth",
+        type=float,
+        default=0.0,
+        help="Evaluation depth in meters (<= 0; 0.0 = surface)",
+    )
     args = parser.parse_args()
 
     import matplotlib
@@ -95,18 +117,23 @@ def main() -> None:
 
     frame_count = 120
     times = np.linspace(0.0, args.duration, frame_count)
-    elevations = np.stack([elevation(t) for t in times])
+    frames = [surface_motion(t, depth=args.depth, chop=args.chop) for t in times]
+    x_frames = np.stack([f[0] for f in frames])
+    elevations = np.stack([f[1] for f in frames])
 
     fig, ax = plt.subplots(figsize=(12, 4.5), constrained_layout=True)
     fig.patch.set_facecolor("#f4f8fb")
     ax.set_facecolor("#f4f8fb")
-    line, = ax.plot(x, elevations[0], color="#087eaa", linewidth=1.8)
+    (line,) = ax.plot(x_frames[0], elevations[0], color="#087eaa", linewidth=1.8)
     ax.axhline(0.0, color="#7f9cac", linewidth=0.8, alpha=0.8)
     ax.set(
         xlim=(0.0, xmax),
         xlabel="Distance (m)",
         ylabel="Surface elevation (m)",
-        title=f"JONSWAP swell  |  Hs={h_s} m, Tp={t_p} s, gamma={gamma}  |  equal x/y scale",
+        title=(
+            f"JONSWAP swell  |  Hs={h_s} m, Tp={t_p} s, gamma={gamma}, chop={args.chop}"
+            "  |  equal x/y scale"
+        ),
     )
     ax.set_aspect("equal", adjustable="datalim")
     ax.grid(True, color="#b9cbd4", alpha=0.45, linewidth=0.7)
@@ -121,7 +148,7 @@ def main() -> None:
     )
 
     def update(frame: int):
-        line.set_ydata(elevations[frame])
+        line.set_data(x_frames[frame], elevations[frame])
         time_label.set_text(f"t = {times[frame]:.1f} s")
         return line, time_label
 
