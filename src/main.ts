@@ -19,6 +19,10 @@ const canvas = getCanvas();
 
 const initialConfig: OceanConfig = { ...DEFAULT_CONFIG };
 let settings = initialConfig;
+const cameraPosition = { x: 0, z: 2.5 };
+const movementKeys = new Set<string>();
+const CAMERA_MOVE_SPEED = 8;
+const CAMERA_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 let playing = true;
 let simulationTime = 0;
 let lastFrameTime = 0;
@@ -30,6 +34,36 @@ let device: GPUDevice | undefined;
 let context: GPUCanvasContext | undefined;
 let compute: OceanCompute | undefined;
 let renderer: OceanRenderer | undefined;
+
+function isInteractiveTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    target.closest("input, select, textarea, button, [contenteditable='true']") !== null
+  );
+}
+
+function bindCameraMovement(): void {
+  window.addEventListener("keydown", (event) => {
+    if (!CAMERA_KEYS.has(event.key) || isInteractiveTarget(event.target)) return;
+    event.preventDefault();
+    movementKeys.add(event.key);
+  });
+  window.addEventListener("keyup", (event) => movementKeys.delete(event.key));
+  window.addEventListener("blur", () => movementKeys.clear());
+}
+
+function moveCamera(delta: number): void {
+  const forward =
+    Number(movementKeys.has("ArrowUp")) - Number(movementKeys.has("ArrowDown"));
+  const lateral =
+    Number(movementKeys.has("ArrowRight")) - Number(movementKeys.has("ArrowLeft"));
+  const magnitude = Math.hypot(forward, lateral);
+  if (magnitude === 0) return;
+
+  const distance = (CAMERA_MOVE_SPEED * delta) / magnitude;
+  cameraPosition.x += lateral * distance;
+  cameraPosition.z -= forward * distance;
+}
 
 function isSpectrumChange(a: OceanConfig, b: OceanConfig): boolean {
   return (
@@ -137,6 +171,7 @@ function renderFrame(timestamp: number): void {
   const delta = Math.min((timestamp - lastFrameTime) / 1000, 0.1);
   lastFrameTime = timestamp;
   if (playing) simulationTime += delta * settings.timeScale;
+  moveCamera(delta);
 
   resizeCanvas();
   const encoder = device.createCommandEncoder({ label: "Ocean frame" });
@@ -144,7 +179,7 @@ function renderFrame(timestamp: number): void {
     compute.encode(encoder, simulationTime, settings.chop);
     computeDirty = false;
   }
-  renderer.encode(encoder, settings, simulationTime);
+  renderer.encode(encoder, settings, simulationTime, cameraPosition);
   device.queue.submit([encoder.finish()]);
 
   if (timestamp - lastHudUpdate > 100) {
@@ -192,6 +227,7 @@ async function start(): Promise<void> {
   bindControls(settings, handleSettingsChanged, (nextPlaying) => {
     playing = nextPlaying;
   });
+  bindCameraMovement();
   new ResizeObserver(resizeCanvas).observe(canvas);
 
   device.lost.then((info) => {

@@ -20,8 +20,8 @@ export interface OceanConfig {
 export const DEFAULT_CONFIG: OceanConfig = {
   resolution: 256,
   tileSize: 40,
-  patchWidth: 20,
-  patchDepth: 20,
+  patchWidth: 40,
+  patchDepth: 40,
   significantHeight: 1.5,
   peakPeriod: 4,
   gamma: 3,

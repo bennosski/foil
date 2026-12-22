@@ -19,10 +19,10 @@ Create a production build with `npm run build`.
 - Directional spread: `20°`; swell direction defaults straight ahead.
 - Deep-water dispersion: `omega = sqrt(g * |k|)`.
 - Periodic FFT tile: `L = 40 m`, `N = 256` (select 512 in the controls).
-- Visible patch: `x = [-10, 10] m`, `z = [-20, 0] m`; it samples a 20 m square from the periodic tile.
-- Camera: 2 m above mean water, looking forward at a 15° downward pitch.
+- Visible patch: 40 m × 40 m, extending 20 m to either side and 40 m forward from the camera. It samples one full 40 m period in each horizontal direction.
+- Camera: starts 2 m above mean water, looking forward at a 15° downward pitch. Use ↑/↓ to move forward/backward and ←/→ to move laterally at 8 m/s.
 
-For a 4 s swell, the deep-water peak wavelength is about 25 m. A 40 m tile contains that wavelength while allowing the 20 m view patch to map without stretching. The FFT uses `delta-k = 2*pi/L`; this intentionally compact tile has coarse low-wavenumber resolution, so the prototype is tuned for a dominant swell rather than a broad, statistically rich ocean. Increase `L` in the UI when exploring a wider range of long-wave modes; the view patch remains 20 m.
+For a 4 s swell, the deep-water peak wavelength is about 25 m. A 40 m square tile contains that wavelength and the view patch spans one full period in each horizontal direction. The rendered mesh follows the camera while the shader wraps world coordinates into the periodic FFT tile, so moving beyond a tile boundary continues the same wave pattern seamlessly. The FFT uses `delta-k = 2*pi/L`; this intentionally compact tile has coarse low-wavenumber resolution, so the prototype is tuned for a dominant swell rather than a broad, statistically rich ocean. Increase `L` in the UI when exploring a wider range of long-wave modes; the view patch remains 40 m × 40 m.
 
 The discrete directional JONSWAP density is converted from frequency/radial wavenumber to the 2D `kx-kz` grid and normalized so its summed variance is `(Hs/4)^2`. Direction spread is a full width at half maximum in degrees, numerically normalized over angle. The direction control is relative to straight ahead (`0°` points toward `-z`). Random initial coefficients use a fixed seed so a given setting is repeatable.
 

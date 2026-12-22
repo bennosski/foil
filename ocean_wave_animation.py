@@ -32,7 +32,7 @@ def jonswap_spectrum(
 
 rng = np.random.default_rng(42)
 
-h_s = 1.0
+h_s = 1.5
 t_p = 4.0
 gamma = 3.0
 g = 9.81

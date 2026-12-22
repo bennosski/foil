@@ -3,6 +3,7 @@ struct FrameUniforms {
   cameraPosition: vec4<f32>,
   sunDirection: vec4<f32>,
   params: vec4<f32>,
+  cameraOffset: vec4<f32>,
 };
 
 struct VertexInput {
@@ -27,7 +28,8 @@ struct VertexOutput {
 @vertex
 fn vertexMain(input: VertexInput) -> VertexOutput {
   let tileSize = frame.params.z;
-  let uv = fract(input.position.xz / tileSize);
+  let worldXZ = input.position.xz + frame.cameraOffset.xz;
+  let uv = fract(worldXZ / tileSize);
   let displacement = textureSampleLevel(displacementField, oceanSampler, uv, 0.0);
   let derivatives = textureSampleLevel(derivativeField, oceanSampler, uv, 0.0);
   let slopeX = displacement.w;
@@ -37,9 +39,9 @@ fn vertexMain(input: VertexInput) -> VertexOutput {
   let derivativeXZ = derivatives.w;
 
   let worldPosition = vec3<f32>(
-    input.position.x + displacement.x,
+    worldXZ.x + displacement.x,
     displacement.y,
-    input.position.z + displacement.z,
+    worldXZ.y + displacement.z,
   );
   let partialX = vec3<f32>(1.0 + derivativeXX, slopeX, derivativeXZ);
   let partialZ = vec3<f32>(derivativeXZ, slopeZ, 1.0 + derivativeZZ);
@@ -54,9 +56,9 @@ fn vertexMain(input: VertexInput) -> VertexOutput {
   output.elevation = displacement.y;
   output.slopeMagnitude = length(vec2<f32>(slopeX, slopeZ));
   output.jacobian = jacobian;
-  let farBlend = smoothstep(-20.0, -16.5, input.position.z);
+  let farBlend = smoothstep(-40.0, -36.5, input.position.z);
   let nearBlend = smoothstep(0.0, 3.0, -input.position.z);
-  let sideBlend = 1.0 - smoothstep(8.5, 10.0, abs(input.position.x));
+  let sideBlend = 1.0 - smoothstep(18.5, 20.0, abs(input.position.x));
   output.edgeBlend = farBlend * nearBlend * sideBlend;
   return output;
 }

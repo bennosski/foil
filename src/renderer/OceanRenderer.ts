@@ -1,29 +1,32 @@
 import waterShader from "../ocean/shaders/water.wgsl?raw";
 import type { OceanConfig } from "../ocean/config";
 import { OceanCompute } from "../ocean/gpuCompute";
-import { cameraMatrix } from "./math";
+import { cameraMatrix, type CameraPosition } from "./math";
 
-const GRID_SEGMENTS = 160;
+const GRID_SEGMENTS_X = 320;
+const GRID_SEGMENTS_Z = 160;
 const FLOATS_PER_VERTEX = 3;
 
 function createMesh(config: OceanConfig): { vertices: Float32Array; indices: Uint32Array } {
-  const rowLength = GRID_SEGMENTS + 1;
-  const vertices = new Float32Array(rowLength * rowLength * FLOATS_PER_VERTEX);
+  const rowLength = GRID_SEGMENTS_X + 1;
+  const vertices = new Float32Array(
+    (GRID_SEGMENTS_Z + 1) * rowLength * FLOATS_PER_VERTEX,
+  );
   let vertex = 0;
-  for (let iz = 0; iz <= GRID_SEGMENTS; iz += 1) {
-    const z = (-config.patchDepth * iz) / GRID_SEGMENTS;
-    for (let ix = 0; ix <= GRID_SEGMENTS; ix += 1) {
-      const x = -config.patchWidth / 2 + (config.patchWidth * ix) / GRID_SEGMENTS;
+  for (let iz = 0; iz <= GRID_SEGMENTS_Z; iz += 1) {
+    const z = (-config.patchDepth * iz) / GRID_SEGMENTS_Z;
+    for (let ix = 0; ix <= GRID_SEGMENTS_X; ix += 1) {
+      const x = -config.patchWidth / 2 + (config.patchWidth * ix) / GRID_SEGMENTS_X;
       vertices[vertex++] = x;
       vertices[vertex++] = 0;
       vertices[vertex++] = z;
     }
   }
 
-  const indices = new Uint32Array(GRID_SEGMENTS * GRID_SEGMENTS * 6);
+  const indices = new Uint32Array(GRID_SEGMENTS_X * GRID_SEGMENTS_Z * 6);
   let index = 0;
-  for (let iz = 0; iz < GRID_SEGMENTS; iz += 1) {
-    for (let ix = 0; ix < GRID_SEGMENTS; ix += 1) {
+  for (let iz = 0; iz < GRID_SEGMENTS_Z; iz += 1) {
+    for (let ix = 0; ix < GRID_SEGMENTS_X; ix += 1) {
       const a = iz * rowLength + ix;
       const b = a + 1;
       const c = a + rowLength;
@@ -68,13 +71,13 @@ export class OceanRenderer {
     this.pipeline = pipeline;
     this.uniformBuffer = device.createBuffer({
       label: "Camera and water shading uniforms",
-      size: 112,
+      size: 128,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
     const { vertices, indices } = createMesh(config);
     this.vertexBuffer = device.createBuffer({
-      label: "20 meter water patch mesh",
+      label: "40 by 40 meter water patch mesh",
       size: vertices.byteLength,
       usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
     });
@@ -170,17 +173,19 @@ export class OceanRenderer {
     encoder: GPUCommandEncoder,
     config: OceanConfig,
     time: number,
+    cameraPosition: CameraPosition,
   ): void {
     const width = Math.max(1, this.canvas.width);
     const height = Math.max(1, this.canvas.height);
     this.resize(width, height);
 
-    const camera = cameraMatrix(width / height, config.cameraHeight, config.pitchDeg);
-    const uniform = new Float32Array(28);
+    const camera = cameraMatrix(width / height, config.cameraHeight, config.pitchDeg, cameraPosition);
+    const uniform = new Float32Array(32);
     uniform.set(camera.viewProjection, 0);
     uniform.set([camera.position[0], camera.position[1], camera.position[2], 1], 16);
     uniform.set([-0.42, 0.82, 0.38, 0], 20);
     uniform.set([time, debugMode(config.debugView), config.tileSize, config.patchDepth], 24);
+    uniform.set([cameraPosition.x, 0, cameraPosition.z, 0], 28);
     this.device.queue.writeBuffer(this.uniformBuffer, 0, uniform);
 
     const renderPass = encoder.beginRenderPass({

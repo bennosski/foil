@@ -11,7 +11,7 @@
   </head>
   <body>
     <main class="scene">
-      <canvas id="ocean-canvas" aria-label="Animated deep-water swell"></canvas>
+      <canvas id="ocean-canvas" tabindex="0" aria-label="Animated deep-water swell"></canvas>
       <div id="status" class="status" role="status">Starting WebGPU ocean…</div>
 
       <header class="brand">
@@ -111,16 +111,16 @@
 
           <footer class="hud-foot">
             <span class="live-dot"></span>
-            <span id="hud-readout">20 m × 20 m patch</span>
+            <span id="hud-readout">40 m × 40 m patch</span>
             <span id="sim-time">0.0 s</span>
           </footer>
         </div>
       </details>
 
       <div class="view-caption">
-        <span>FORWARD SWELL</span>
+        <span>↑ FORWARD · ←/→ LATERAL · ↓ BACK</span>
         <i></i>
-        <span>20 M PATCH</span>
+        <span>40 × 40 M PATCH</span>
       </div>
     </main>
     <script type="module" src="/src/main.ts"></script>
