@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="A real-time WebGPU deep-water swell visualization for foil design."
+    />
+    <title>Foil / Ocean Lab</title>
+  </head>
+  <body>
+    <main class="scene">
+      <canvas id="ocean-canvas" aria-label="Animated deep-water swell"></canvas>
+      <div id="status" class="status" role="status">Starting WebGPU ocean…</div>
+
+      <header class="brand">
+        <span class="brand-mark" aria-hidden="true">F</span>
+        <div>
+          <strong>FOIL / OCEAN LAB</strong>
+          <small>Deep-water swell prototype</small>
+        </div>
+      </header>
+
+      <details class="hud" open>
+        <summary>
+          <span>Simulation controls</span>
+          <span class="summary-icon" aria-hidden="true">+</span>
+        </summary>
+        <div class="hud-body">
+          <section class="control-section">
+            <h2>Swell spectrum</h2>
+            <label class="control" for="hs">
+              <span>Significant height <output id="hs-value"></output></span>
+              <input id="hs" type="range" min="0.2" max="3" step="0.1" value="1.5" />
+            </label>
+            <label class="control" for="tp">
+              <span>Peak period <output id="tp-value"></output></span>
+              <input id="tp" type="range" min="2.5" max="12" step="0.1" value="4" />
+            </label>
+            <label class="control" for="gamma">
+              <span>Peak enhancement <output id="gamma-value"></output></span>
+              <input id="gamma" type="range" min="1" max="5" step="0.1" value="3" />
+            </label>
+            <label class="control" for="direction">
+              <span>Direction <output id="direction-value"></output></span>
+              <input id="direction" type="range" min="-180" max="180" step="1" value="0" />
+            </label>
+            <label class="control" for="spread">
+              <span>Directional spread <output id="spread-value"></output></span>
+              <input id="spread" type="range" min="10" max="120" step="1" value="20" />
+            </label>
+            <label class="control" for="chop">
+              <span>Horizontal chop <output id="chop-value"></output></span>
+              <input id="chop" type="range" min="0" max="0.8" step="0.01" value="0.35" />
+            </label>
+          </section>
+
+          <section class="control-section">
+            <h2>Domain & camera</h2>
+            <label class="select-control" for="resolution">
+              <span>FFT resolution</span>
+              <select id="resolution">
+                <option value="256" selected>256 × 256</option>
+                <option value="512">512 × 512</option>
+              </select>
+            </label>
+            <label class="control" for="tile-size">
+              <span>Periodic tile <output id="tile-size-value"></output></span>
+              <input id="tile-size" type="range" min="25" max="80" step="1" value="40" />
+            </label>
+            <label class="control" for="camera-height">
+              <span>Camera height <output id="camera-height-value"></output></span>
+              <input
+                id="camera-height"
+                type="range"
+                min="0.5"
+                max="5"
+                step="0.1"
+                value="2"
+              />
+            </label>
+            <label class="control" for="pitch">
+              <span>Look-down angle <output id="pitch-value"></output></span>
+              <input id="pitch" type="range" min="3" max="24" step="1" value="15" />
+            </label>
+          </section>
+
+          <section class="control-section compact-section">
+            <h2>Playback & view</h2>
+            <div class="playback-row">
+              <button id="play-toggle" type="button" aria-pressed="true">Pause</button>
+              <label class="inline-select" for="time-scale">
+                <span class="visually-hidden">Time scale</span>
+                <select id="time-scale">
+                  <option value="0.25">0.25×</option>
+                  <option value="1" selected>1×</option>
+                  <option value="2">2×</option>
+                </select>
+              </label>
+            </div>
+            <label class="select-control" for="debug-view">
+              <span>Debug view</span>
+              <select id="debug-view">
+                <option value="shaded" selected>Shaded water</option>
+                <option value="normals">Surface normals</option>
+                <option value="heatmap">Height / slope</option>
+              </select>
+            </label>
+          </section>
+
+          <footer class="hud-foot">
+            <span class="live-dot"></span>
+            <span id="hud-readout">20 m × 20 m patch</span>
+            <span id="sim-time">0.0 s</span>
+          </footer>
+        </div>
+      </details>
+
+      <div class="view-caption">
+        <span>FORWARD SWELL</span>
+        <i></i>
+        <span>20 M PATCH</span>
+      </div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

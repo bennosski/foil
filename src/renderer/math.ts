@@ -1,0 +1,79 @@
+export type Vec3 = readonly [number, number, number];
+
+function subtract(a: Vec3, b: Vec3): [number, number, number] {
+  return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+}
+
+function dot(a: Vec3, b: Vec3): number {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+function cross(a: Vec3, b: Vec3): [number, number, number] {
+  return [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ];
+}
+
+function normalize(vector: Vec3): [number, number, number] {
+  const length = Math.hypot(vector[0], vector[1], vector[2]);
+  if (length === 0) return [0, 0, 0];
+  return [vector[0] / length, vector[1] / length, vector[2] / length];
+}
+
+export function perspective(
+  fovRadians: number,
+  aspect: number,
+  near: number,
+  far: number,
+): Float32Array {
+  const f = 1 / Math.tan(fovRadians / 2);
+  const range = 1 / (near - far);
+  return new Float32Array([
+    f / aspect, 0, 0, 0,
+    0, f, 0, 0,
+    0, 0, far * range, -1,
+    0, 0, near * far * range, 0,
+  ]);
+}
+
+export function lookAt(eye: Vec3, target: Vec3, up: Vec3): Float32Array {
+  const z = normalize(subtract(eye, target));
+  const x = normalize(cross(up, z));
+  const y = cross(z, x);
+  return new Float32Array([
+    x[0], y[0], z[0], 0,
+    x[1], y[1], z[1], 0,
+    x[2], y[2], z[2], 0,
+    -dot(x, eye), -dot(y, eye), -dot(z, eye), 1,
+  ]);
+}
+
+export function multiplyMat4(a: Float32Array, b: Float32Array): Float32Array {
+  const result = new Float32Array(16);
+  for (let column = 0; column < 4; column += 1) {
+    for (let row = 0; row < 4; row += 1) {
+      result[column * 4 + row] =
+        a[row] * b[column * 4] +
+        a[4 + row] * b[column * 4 + 1] +
+        a[8 + row] * b[column * 4 + 2] +
+        a[12 + row] * b[column * 4 + 3];
+    }
+  }
+  return result;
+}
+
+export function cameraMatrix(
+  aspect: number,
+  height: number,
+  pitchDeg: number,
+): { viewProjection: Float32Array; position: Vec3 } {
+  const position: Vec3 = [0, height, 2.5];
+  const lookDistance = 15;
+  const pitch = (pitchDeg * Math.PI) / 180;
+  const target: Vec3 = [0, height - Math.tan(pitch) * lookDistance, 2.5 - lookDistance];
+  const view = lookAt(position, target, [0, 1, 0]);
+  const projection = perspective((58 * Math.PI) / 180, aspect, 0.1, 150);
+  return { viewProjection: multiplyMat4(projection, view), position };
+}
