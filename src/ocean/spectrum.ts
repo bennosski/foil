@@ -3,9 +3,22 @@ import type { OceanConfig } from "./config";
 const GRAVITY = 9.81;
 const TWO_PI = 2 * Math.PI;
 const DIRECTION_SAMPLES = 2048;
+const MAX_DOMINANT_MODES = 64;
+
+export interface DominantWaveMode {
+  kx: number;
+  kz: number;
+  k: number;
+  omega: number;
+  amplitude: number;
+  phase: number;
+  energy: number;
+}
 
 export interface InitialSpectrum {
   coefficients: Float32Array;
+  dominantModes: readonly DominantWaveMode[];
+  realizedVariance: number;
   targetVariance: number;
   discreteVariance: number;
 }
@@ -79,6 +92,56 @@ function seededNormalGenerator(seed: number): () => number {
   };
 }
 
+function extractDominantModes(
+  coefficients: Float32Array,
+  resolution: number,
+  dk: number,
+): { modes: DominantWaveMode[]; realizedVariance: number } {
+  const modes: DominantWaveMode[] = [];
+  const inverseFftScale = resolution * resolution;
+  let realizedVariance = 0;
+
+  for (let iz = 0; iz < resolution; iz += 1) {
+    const mz = iz < resolution / 2 ? iz : iz - resolution;
+    for (let ix = 0; ix < resolution; ix += 1) {
+      const mx = ix < resolution / 2 ? ix : ix - resolution;
+      const index = iz * resolution + ix;
+      const real = coefficients[index * 2];
+      const imaginary = coefficients[index * 2 + 1];
+      const coefficientEnergy = real * real + imaginary * imaginary;
+      const energy = (2 * coefficientEnergy) / (inverseFftScale * inverseFftScale);
+      if (energy <= 0) continue;
+      realizedVariance += energy;
+
+      if (modes.length === MAX_DOMINANT_MODES && energy <= modes[modes.length - 1].energy) {
+        continue;
+      }
+
+      const gridKx = mx * dk;
+      const gridKz = mz * dk;
+      const k = Math.hypot(gridKx, gridKz);
+      if (k === 0) continue;
+
+      const mode: DominantWaveMode = {
+        // Convert the GPU's positive spatial/time phase to the probe's k·x - omega·t form.
+        kx: -gridKx,
+        kz: -gridKz,
+        k,
+        omega: Math.sqrt(GRAVITY * k),
+        amplitude: (2 * Math.sqrt(coefficientEnergy)) / inverseFftScale,
+        phase: -Math.atan2(imaginary, real),
+        energy,
+      };
+      let insertionIndex = modes.findIndex((candidate) => candidate.energy < energy);
+      if (insertionIndex < 0) insertionIndex = modes.length;
+      modes.splice(insertionIndex, 0, mode);
+      if (modes.length > MAX_DOMINANT_MODES) modes.pop();
+    }
+  }
+
+  return { modes, realizedVariance };
+}
+
 export function buildInitialSpectrum(config: OceanConfig): InitialSpectrum {
   const n = config.resolution;
   const dk = TWO_PI / config.tileSize;
@@ -123,7 +186,7 @@ export function buildInitialSpectrum(config: OceanConfig): InitialSpectrum {
 
   const normalization = targetVariance / discreteVariance;
   const coefficients = new Float32Array(n * n * 2);
-  const normal = seededNormalGenerator(0x5eed1234);
+  const normal = seededNormalGenerator(config.seed);
   const inverseFftScale = n * n;
   const scaledDiscreteVariance = discreteVariance * normalization;
 
@@ -135,8 +198,11 @@ export function buildInitialSpectrum(config: OceanConfig): InitialSpectrum {
     coefficients[index * 2 + 1] = normal() * standardDeviation;
   }
 
+  const { modes, realizedVariance } = extractDominantModes(coefficients, n, dk);
   return {
     coefficients,
+    dominantModes: modes,
+    realizedVariance,
     targetVariance,
     discreteVariance: scaledDiscreteVariance,
   };

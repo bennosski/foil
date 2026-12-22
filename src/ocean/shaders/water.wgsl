@@ -4,6 +4,7 @@ struct FrameUniforms {
   sunDirection: vec4<f32>,
   params: vec4<f32>,
   cameraOffset: vec4<f32>,
+  probePosition: vec4<f32>,
 };
 
 struct VertexInput {
@@ -18,6 +19,7 @@ struct VertexOutput {
   @location(3) slopeMagnitude: f32,
   @location(4) jacobian: f32,
   @location(5) edgeBlend: f32,
+  @location(6) probeRing: f32,
 };
 
 @group(0) @binding(0) var<uniform> frame: FrameUniforms;
@@ -60,6 +62,10 @@ fn vertexMain(input: VertexInput) -> VertexOutput {
   let nearBlend = smoothstep(0.0, 3.0, -input.position.z);
   let sideBlend = 1.0 - smoothstep(18.5, 20.0, abs(input.position.x));
   output.edgeBlend = farBlend * nearBlend * sideBlend;
+  let probeRadius = length(worldXZ - frame.probePosition.xz);
+  let probeRingDistance = abs(probeRadius - 0.22);
+  output.probeRing =
+    frame.probePosition.w * (1.0 - smoothstep(0.04, 0.12, probeRingDistance));
   return output;
 }
 
@@ -115,6 +121,7 @@ fn fragmentMain(input: VertexOutput, @builtin(front_facing) frontFacing: bool) -
     color = mix(heat, vec3<f32>(0.95, 0.96, 0.82), smoothstep(0.2, 0.72, input.slopeMagnitude) * 0.4);
   }
 
+  color = mix(color, vec3<f32>(0.36, 0.94, 0.78), input.probeRing * 0.7);
   color = color / (color + vec3<f32>(1.0));
   color = pow(max(color, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.2));
   color = mix(vec3<f32>(0.56, 0.72, 0.77), color, input.edgeBlend);

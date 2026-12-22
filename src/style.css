@@ -166,6 +166,33 @@ select {
   margin: 10px 0 12px;
 }
 
+.control:has(input:disabled) {
+  opacity: 0.48;
+}
+
+.check-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+  color: #e4efee;
+  font-size: 11px;
+}
+
+.check-control input {
+  margin: 0;
+  accent-color: #69c5b9;
+}
+
+.probe-readout {
+  display: block;
+  margin-top: 12px;
+  color: #c3ddd7;
+  font-size: 9px;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+
 .control > span,
 .select-control {
   display: flex;
@@ -189,6 +216,17 @@ input[type="range"] {
   appearance: none;
   background: transparent;
   cursor: pointer;
+}
+
+input[type="number"] {
+  width: 140px;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid rgb(221 241 239 / 15%);
+  border-radius: 7px;
+  color: #eaf5f3;
+  background: #102a3a;
+  font-size: 10px;
 }
 
 input[type="range"]::-webkit-slider-runnable-track {

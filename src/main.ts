@@ -1,10 +1,17 @@
 import "./style.css";
 import { DEFAULT_CONFIG, type OceanConfig } from "./ocean/config";
 import { OceanCompute } from "./ocean/gpuCompute";
+import {
+  prepareSwellModes,
+  sampleSwellAtPoint,
+  type PreparedSwellModes,
+  type SwellSample,
+} from "./ocean/swellProbe";
 import { OceanRenderer } from "./renderer/OceanRenderer";
 import {
   bindControls,
   setDomainReadout,
+  setProbeReadout,
   setSimulationTime,
   setStatus,
 } from "./ui/controls";
@@ -19,7 +26,17 @@ const canvas = getCanvas();
 
 const initialConfig: OceanConfig = { ...DEFAULT_CONFIG };
 let settings = initialConfig;
+const PROBE_FORWARD_DISTANCE = 1;
+const CAMERA_FORWARD_XZ = { x: 0, z: -1 };
 const cameraPosition = { x: 0, z: 2.5 };
+const probePosition = {
+  x: cameraPosition.x + CAMERA_FORWARD_XZ.x * PROBE_FORWARD_DISTANCE,
+  z: cameraPosition.z + CAMERA_FORWARD_XZ.z * PROBE_FORWARD_DISTANCE,
+};
+let cameraHeight = DEFAULT_CONFIG.cameraHeight;
+let cameraHeightInitialized = false;
+let probeModes: PreparedSwellModes = { modes: [], amplitudeScale: 1 };
+let probeSample: SwellSample = { eta: 0, dEtaDx: 0, dEtaDz: 0 };
 const movementKeys = new Set<string>();
 const CAMERA_MOVE_SPEED = 8;
 const CAMERA_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
@@ -65,10 +82,20 @@ function moveCamera(delta: number): void {
   cameraPosition.z -= forward * distance;
 }
 
+function updateProbeModes(source: OceanCompute, config: OceanConfig): void {
+  probeModes = prepareSwellModes(
+    source.dominantModes,
+    source.realizedVariance,
+    config.probeModeCount,
+    config.probeNormalization,
+  );
+}
+
 function isSpectrumChange(a: OceanConfig, b: OceanConfig): boolean {
   return (
     a.resolution !== b.resolution ||
     a.tileSize !== b.tileSize ||
+    a.seed !== b.seed ||
     a.significantHeight !== b.significantHeight ||
     a.peakPeriod !== b.peakPeriod ||
     a.gamma !== b.gamma ||
@@ -98,6 +125,10 @@ function reportError(error: unknown): void {
 
 function handleSettingsChanged(next: OceanConfig, resolutionChanged: boolean): void {
   const previous = settings;
+  const spectrumChanged = isSpectrumChange(previous, next);
+  const probeSelectionChanged =
+    previous.probeModeCount !== next.probeModeCount ||
+    previous.probeNormalization !== next.probeNormalization;
   settings = next;
   setDomainReadout(next);
 
@@ -139,6 +170,7 @@ function handleSettingsChanged(next: OceanConfig, resolutionChanged: boolean): v
         }
         compute = nextCompute;
         renderer = nextRenderer;
+        updateProbeModes(nextCompute, settings);
         computeDirty = true;
         resizeCanvas();
         previousRenderer.destroy();
@@ -155,7 +187,7 @@ function handleSettingsChanged(next: OceanConfig, resolutionChanged: boolean): v
   }
 
   if (activeCompute.resolution === next.resolution) {
-    if (isSpectrumChange(previous, next)) {
+    if (spectrumChanged) {
       activeCompute.updateConfig(next);
       computeDirty = true;
     } else {
@@ -163,6 +195,7 @@ function handleSettingsChanged(next: OceanConfig, resolutionChanged: boolean): v
       if (previous.chop !== next.chop) computeDirty = true;
     }
   }
+  if (spectrumChanged || probeSelectionChanged) updateProbeModes(activeCompute, next);
 }
 
 function renderFrame(timestamp: number): void {
@@ -172,6 +205,31 @@ function renderFrame(timestamp: number): void {
   lastFrameTime = timestamp;
   if (playing) simulationTime += delta * settings.timeScale;
   moveCamera(delta);
+  probePosition.x = cameraPosition.x + CAMERA_FORWARD_XZ.x * PROBE_FORWARD_DISTANCE;
+  probePosition.z = cameraPosition.z + CAMERA_FORWARD_XZ.z * PROBE_FORWARD_DISTANCE;
+  probeSample = sampleSwellAtPoint(
+    probeModes.modes,
+    probePosition.x,
+    probePosition.z,
+    simulationTime,
+    0,
+    probeModes.amplitudeScale,
+    probeSample,
+  );
+  if (settings.followSwellHeight) {
+    const smoothing = settings.cameraHeightSmoothing;
+    const blend = smoothing <= 0 ? 1 : 1 - Math.exp(-delta / smoothing);
+    const targetHeight = probeSample.eta + 2;
+    if (cameraHeightInitialized) {
+      cameraHeight += (targetHeight - cameraHeight) * blend;
+    } else {
+      cameraHeight = targetHeight;
+      cameraHeightInitialized = true;
+    }
+  } else {
+    cameraHeight = settings.cameraHeight;
+    cameraHeightInitialized = true;
+  }
 
   resizeCanvas();
   const encoder = device.createCommandEncoder({ label: "Ocean frame" });
@@ -179,11 +237,19 @@ function renderFrame(timestamp: number): void {
     compute.encode(encoder, simulationTime, settings.chop);
     computeDirty = false;
   }
-  renderer.encode(encoder, settings, simulationTime, cameraPosition);
+  renderer.encode(
+    encoder,
+    settings,
+    simulationTime,
+    cameraPosition,
+    cameraHeight,
+    probePosition,
+  );
   device.queue.submit([encoder.finish()]);
 
   if (timestamp - lastHudUpdate > 100) {
     setSimulationTime(simulationTime);
+    setProbeReadout(settings.probeModeCount, probeSample, cameraHeight);
     lastHudUpdate = timestamp;
   }
   animationFrame = window.requestAnimationFrame(renderFrame);
@@ -219,6 +285,7 @@ async function start(): Promise<void> {
   const format = navigator.gpu.getPreferredCanvasFormat();
   canvasContext.configure({ device, format, alphaMode: "opaque" });
   compute = await OceanCompute.create(device, settings);
+  updateProbeModes(compute, settings);
   renderer = await OceanRenderer.create(device, canvas, canvasContext, format, compute, settings);
   resizeCanvas();
   setDomainReadout(settings);

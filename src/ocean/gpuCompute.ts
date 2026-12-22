@@ -2,7 +2,7 @@ import evolveShader from "./shaders/evolve.wgsl?raw";
 import fftShader from "./shaders/fft.wgsl?raw";
 import packShader from "./shaders/pack.wgsl?raw";
 import type { OceanConfig } from "./config";
-import { buildInitialSpectrum } from "./spectrum";
+import { buildInitialSpectrum, type DominantWaveMode } from "./spectrum";
 
 const FIELD_COUNT = 8;
 const WORKGROUP_SIZE = 64;
@@ -35,6 +35,8 @@ export class OceanCompute {
   readonly derivativeTexture: GPUTexture;
 
   readonly resolution: number;
+  private dominantModeTable: readonly DominantWaveMode[];
+  private spectrumRealizedVariance: number;
   private readonly spectrumBuffer: GPUBuffer;
   private readonly evolvedBuffer: GPUBuffer;
   private readonly pingBuffer: GPUBuffer;
@@ -58,7 +60,10 @@ export class OceanCompute {
     this.resolution = config.resolution;
     const count = this.resolution * this.resolution;
     const fieldsBytes = count * FIELD_COUNT * 2 * Float32Array.BYTES_PER_ELEMENT;
-    const h0 = buildInitialSpectrum(config).coefficients;
+    const initialSpectrum = buildInitialSpectrum(config);
+    this.dominantModeTable = initialSpectrum.dominantModes;
+    this.spectrumRealizedVariance = initialSpectrum.realizedVariance;
+    const h0 = initialSpectrum.coefficients;
 
     this.spectrumBuffer = createStorageBuffer(
       device,
@@ -201,6 +206,14 @@ export class OceanCompute {
     return new OceanCompute(device, config);
   }
 
+  get dominantModes(): readonly DominantWaveMode[] {
+    return this.dominantModeTable;
+  }
+
+  get realizedVariance(): number {
+    return this.spectrumRealizedVariance;
+  }
+
   setConfig(config: OceanConfig): void {
     if (config.resolution !== this.resolution) {
       throw new Error("FFT resolution changed; create a new OceanCompute instance.");
@@ -213,8 +226,10 @@ export class OceanCompute {
       throw new Error("FFT resolution changed; create a new OceanCompute instance.");
     }
     this.config = config;
-    const coefficients = buildInitialSpectrum(config).coefficients;
-    this.device.queue.writeBuffer(this.spectrumBuffer, 0, coefficients);
+    const spectrum = buildInitialSpectrum(config);
+    this.dominantModeTable = spectrum.dominantModes;
+    this.spectrumRealizedVariance = spectrum.realizedVariance;
+    this.device.queue.writeBuffer(this.spectrumBuffer, 0, spectrum.coefficients);
   }
 
   encode(encoder: GPUCommandEncoder, time: number, chop: number): void {

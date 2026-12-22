@@ -50,6 +50,7 @@ function debugMode(view: OceanConfig["debugView"]): number {
 
 export class OceanRenderer {
   private readonly uniformBuffer: GPUBuffer;
+  private readonly uniformData = new Float32Array(36);
   private readonly vertexBuffer: GPUBuffer;
   private readonly indexBuffer: GPUBuffer;
   private readonly indexCount: number;
@@ -71,7 +72,7 @@ export class OceanRenderer {
     this.pipeline = pipeline;
     this.uniformBuffer = device.createBuffer({
       label: "Camera and water shading uniforms",
-      size: 128,
+      size: 144,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
@@ -174,18 +175,24 @@ export class OceanRenderer {
     config: OceanConfig,
     time: number,
     cameraPosition: CameraPosition,
+    cameraHeight: number,
+    probePosition: CameraPosition,
   ): void {
     const width = Math.max(1, this.canvas.width);
     const height = Math.max(1, this.canvas.height);
     this.resize(width, height);
 
-    const camera = cameraMatrix(width / height, config.cameraHeight, config.pitchDeg, cameraPosition);
-    const uniform = new Float32Array(32);
+    const camera = cameraMatrix(width / height, cameraHeight, config.pitchDeg, cameraPosition);
+    const uniform = this.uniformData;
     uniform.set(camera.viewProjection, 0);
     uniform.set([camera.position[0], camera.position[1], camera.position[2], 1], 16);
     uniform.set([-0.42, 0.82, 0.38, 0], 20);
     uniform.set([time, debugMode(config.debugView), config.tileSize, config.patchDepth], 24);
     uniform.set([cameraPosition.x, 0, cameraPosition.z, 0], 28);
+    uniform.set(
+      [probePosition.x, 0, probePosition.z, config.showProbeMarker ? 1 : 0],
+      32,
+    );
     this.device.queue.writeBuffer(this.uniformBuffer, 0, uniform);
 
     const renderPass = encoder.beginRenderPass({

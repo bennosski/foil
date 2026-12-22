@@ -54,6 +54,17 @@
               <span>Horizontal chop <output id="chop-value"></output></span>
               <input id="chop" type="range" min="0" max="0.8" step="0.01" value="0.35" />
             </label>
+            <label class="select-control" for="spectrum-seed">
+              <span>Spectrum seed</span>
+              <input
+                id="spectrum-seed"
+                type="number"
+                min="0"
+                max="4294967295"
+                step="1"
+                value="1592594996"
+              />
+            </label>
           </section>
 
           <section class="control-section">
@@ -70,7 +81,7 @@
               <input id="tile-size" type="range" min="25" max="80" step="1" value="40" />
             </label>
             <label class="control" for="camera-height">
-              <span>Camera height <output id="camera-height-value"></output></span>
+              <span>Manual camera height <output id="camera-height-value"></output></span>
               <input
                 id="camera-height"
                 type="range"
@@ -80,10 +91,47 @@
                 value="2"
               />
             </label>
+            <label class="check-control" for="follow-swell">
+              <input id="follow-swell" type="checkbox" checked />
+              <span>Follow swell, 2 m above probe</span>
+            </label>
+            <label class="control" for="camera-smoothing">
+              <span>Height smoothing <output id="camera-smoothing-value"></output></span>
+              <input
+                id="camera-smoothing"
+                type="range"
+                min="0"
+                max="1"
+                step="0.05"
+                value="0.25"
+              />
+            </label>
             <label class="control" for="pitch">
               <span>Look-down angle <output id="pitch-value"></output></span>
               <input id="pitch" type="range" min="3" max="24" step="1" value="15" />
             </label>
+          </section>
+
+          <section class="control-section">
+            <h2>Foil probe · 1 m ahead</h2>
+            <label class="control" for="probe-modes">
+              <span>Dominant modes <output id="probe-modes-value"></output></span>
+              <input id="probe-modes" type="range" min="16" max="64" step="1" value="32" />
+            </label>
+            <label class="select-control" for="probe-normalization">
+              <span>Mode energy</span>
+              <select id="probe-normalization">
+                <option value="preserveSwellOnly" selected>Preserve swell-only</option>
+                <option value="rescaleEnergy">Rescale total energy</option>
+              </select>
+            </label>
+            <label class="check-control" for="probe-marker">
+              <input id="probe-marker" type="checkbox" checked />
+              <span>Draw probe marker</span>
+            </label>
+            <output id="probe-readout" class="probe-readout" aria-live="off">
+              M 32 · η +0.00 m
+            </output>
           </section>
 
           <section class="control-section compact-section">
