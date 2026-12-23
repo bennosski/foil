@@ -339,7 +339,7 @@ select {
   accent-color: #69c5b9;
 }
 
-.probe-readout {
+.rider-sample-readout {
   display: block;
   margin-top: 12px;
   color: #c3ddd7;
@@ -350,6 +350,12 @@ select {
 
 .physics-note {
   margin: 8px 0 12px;
+  color: #a9c5c6;
+  font-size: 9px;
+}
+
+.control-hint {
+  margin: 6px 0 10px;
   color: #a9c5c6;
   font-size: 9px;
 }

@@ -38,6 +38,8 @@ export function bindControls(
   ] as const;
   const numeric = (id: string): number => Number(requireElement<HTMLInputElement>(id).value);
   const seedInput = requireElement<HTMLInputElement>("spectrum-seed");
+  const followSwell = requireElement<HTMLInputElement>("follow-swell");
+  const cameraSmoothing = requireElement<HTMLInputElement>("camera-smoothing");
   seedInput.value = String(initial.seed >>> 0);
 
   const renderReadouts = (): void => {
@@ -49,6 +51,9 @@ export function bindControls(
     requireElement<HTMLOutputElement>("tile-size-value").value = `${numeric("tile-size").toFixed(0)} m`;
     requireElement<HTMLOutputElement>("camera-height-value").value =
       `${numeric("camera-height").toFixed(1)} m`;
+    requireElement<HTMLElement>("camera-height-label").textContent = followSwell.checked
+      ? "Offset above water at rider"
+      : "Fixed height above sea level";
     requireElement<HTMLOutputElement>("camera-smoothing-value").value =
       `${numeric("camera-smoothing").toFixed(2)} s`;
     requireElement<HTMLOutputElement>("pitch-value").value = `${numeric("pitch").toFixed(0)}°`;
@@ -96,7 +101,7 @@ export function bindControls(
         pitchDeg: numeric("pitch"),
         probeModeCount: numeric("probe-modes"),
         probeNormalization,
-        showProbeMarker: requireElement<HTMLInputElement>("probe-marker").checked,
+        showRiderMarker: requireElement<HTMLInputElement>("rider-marker").checked,
         timeScale: Number(requireElement<HTMLSelectElement>("time-scale").value),
         debugView,
       };
@@ -123,19 +128,16 @@ export function bindControls(
   }
   seedInput.addEventListener("change", () => publish(false));
 
-  const followSwell = requireElement<HTMLInputElement>("follow-swell");
-  const manualHeight = requireElement<HTMLInputElement>("camera-height");
-  const cameraSmoothing = requireElement<HTMLInputElement>("camera-smoothing");
-  const syncManualHeightAvailability = (): void => {
-    manualHeight.disabled = followSwell.checked;
+  const syncCameraSmoothingAvailability = (): void => {
     cameraSmoothing.disabled = !followSwell.checked;
   };
-  syncManualHeightAvailability();
+  syncCameraSmoothingAvailability();
   followSwell.addEventListener("change", () => {
-    syncManualHeightAvailability();
+    syncCameraSmoothingAvailability();
+    renderReadouts();
     publish(false);
   });
-  for (const id of ["probe-normalization", "probe-marker"] as const) {
+  for (const id of ["probe-normalization", "rider-marker"] as const) {
     requireElement<HTMLSelectElement | HTMLInputElement>(id).addEventListener("change", () =>
       publish(false),
     );
@@ -166,8 +168,9 @@ export function setSimulationTime(time: number): void {
   requireElement<HTMLElement>("sim-time").textContent = `${time.toFixed(1)} s`;
 }
 
-export function setStallMessage(visible: boolean): void {
+export function setStallMessage(visible: boolean, showRestartHint = false): void {
   requireElement<HTMLElement>("stall-message").hidden = !visible;
+  requireElement<HTMLElement>("stall-restart-hint").hidden = !visible || !showRestartHint;
 }
 
 export function setDomainReadout(config: OceanConfig): void {
@@ -175,14 +178,14 @@ export function setDomainReadout(config: OceanConfig): void {
     `${config.patchWidth} m × ${config.patchDepth} m patch · ${config.resolution}² FFT`;
 }
 
-export function setProbeReadout(
+export function setRiderSampleReadout(
   modeCount: number,
   sample: SwellSample,
   cameraHeight: number,
 ): void {
   const gradeDeg = (Math.atan(Math.hypot(sample.dEtaDx, sample.dEtaDz)) * 180) / Math.PI;
   const signed = (value: number): string => `${value >= 0 ? "+" : ""}${value.toFixed(2)}`;
-  requireElement<HTMLElement>("probe-readout").textContent =
+  requireElement<HTMLElement>("rider-sample-readout").textContent =
     `M ${modeCount} · η ${signed(sample.eta)} m\n` +
     `dη/dx ${signed(sample.dEtaDx)} · dη/dz ${signed(sample.dEtaDz)}\n` +
     `Slope grade ${gradeDeg.toFixed(1)}° · camera y ${cameraHeight.toFixed(2)} m`;

@@ -20,7 +20,7 @@ export interface OceanConfig {
   pitchDeg: number;
   probeModeCount: number;
   probeNormalization: ProbeNormalization;
-  showProbeMarker: boolean;
+  showRiderMarker: boolean;
   timeScale: number;
   debugView: DebugView;
 }
@@ -42,7 +42,7 @@ export const DEFAULT_CONFIG: OceanConfig = {
   pitchDeg: 15,
   probeModeCount: 32,
   probeNormalization: "preserveSwellOnly",
-  showProbeMarker: true,
+  showRiderMarker: false,
   timeScale: 1,
   debugView: "shaded",
 };

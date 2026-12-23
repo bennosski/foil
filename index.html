@@ -44,7 +44,7 @@
       <div id="status" class="status" role="status">Starting WebGPU ocean…</div>
       <div id="stall-message" class="stall-message" role="alert" hidden>
         <span>stall</span>
-        <small>Press any key to restart</small>
+        <small id="stall-restart-hint" hidden>Press any key to restart</small>
       </div>
 
       <header class="brand">
@@ -128,7 +128,10 @@
               <input id="tile-size" type="range" min="25" max="80" step="1" value="40" />
             </label>
             <label class="control" for="camera-height">
-              <span>Manual camera height <output id="camera-height-value"></output></span>
+              <span>
+                <span id="camera-height-label">Offset above water at rider</span>
+                <output id="camera-height-value"></output>
+              </span>
               <input
                 id="camera-height"
                 type="range"
@@ -140,8 +143,11 @@
             </label>
             <label class="check-control" for="follow-swell">
               <input id="follow-swell" type="checkbox" checked />
-              <span>Follow swell, 2 m above probe</span>
+              <span>Follow water surface at rider</span>
             </label>
+            <p class="control-hint">
+              This slider sets the offset while following, or the fixed height above sea level otherwise.
+            </p>
             <label class="control" for="camera-smoothing">
               <span>Height smoothing <output id="camera-smoothing-value"></output></span>
               <input
@@ -211,7 +217,7 @@
           </section>
 
           <section class="control-section">
-            <h2>Foil probe · 1 m ahead</h2>
+            <h2>Wave sample at rider</h2>
             <label class="control" for="probe-modes">
               <span>Dominant modes <output id="probe-modes-value"></output></span>
               <input id="probe-modes" type="range" min="16" max="64" step="1" value="32" />
@@ -223,11 +229,11 @@
                 <option value="rescaleEnergy">Rescale total energy</option>
               </select>
             </label>
-            <label class="check-control" for="probe-marker">
-              <input id="probe-marker" type="checkbox" checked />
-              <span>Draw probe marker</span>
+            <label class="check-control" for="rider-marker">
+              <input id="rider-marker" type="checkbox" />
+              <span>Draw rider sample marker</span>
             </label>
-            <output id="probe-readout" class="probe-readout" aria-live="off">
+            <output id="rider-sample-readout" class="rider-sample-readout" aria-live="off">
               M 32 · η +0.00 m
             </output>
           </section>

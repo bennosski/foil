@@ -4,7 +4,7 @@ struct FrameUniforms {
   sunDirection: vec4<f32>,
   params: vec4<f32>,
   cameraOffset: vec4<f32>,
-  probePosition: vec4<f32>,
+  riderPosition: vec4<f32>,
   headingXZ: vec4<f32>,
 };
 
@@ -20,7 +20,7 @@ struct VertexOutput {
   @location(3) slopeMagnitude: f32,
   @location(4) jacobian: f32,
   @location(5) edgeBlend: f32,
-  @location(6) probeRing: f32,
+  @location(6) riderRing: f32,
 };
 
 @group(0) @binding(0) var<uniform> frame: FrameUniforms;
@@ -66,10 +66,10 @@ fn vertexMain(input: VertexInput) -> VertexOutput {
   let nearBlend = smoothstep(0.0, 3.0, -input.position.z);
   let sideBlend = 1.0 - smoothstep(18.5, 20.0, abs(input.position.x));
   output.edgeBlend = farBlend * nearBlend * sideBlend;
-  let probeRadius = length(worldXZ - frame.probePosition.xz);
-  let probeRingDistance = abs(probeRadius - 0.22);
-  output.probeRing =
-    frame.probePosition.w * (1.0 - smoothstep(0.04, 0.12, probeRingDistance));
+  let riderRadius = length(worldXZ - frame.riderPosition.xz);
+  let riderRingDistance = abs(riderRadius - 0.22);
+  output.riderRing =
+    frame.riderPosition.w * (1.0 - smoothstep(0.04, 0.12, riderRingDistance));
   return output;
 }
 
@@ -103,10 +103,11 @@ fn fragmentMain(input: VertexOutput, @builtin(front_facing) frontFacing: bool) -
   let opticalDepth = 0.55 + max(-input.elevation, 0.0) * 0.45;
   let transmittance = exp(-vec3<f32>(0.62, 0.34, 0.2) * opticalDepth);
   let absorbedWater = subsurfaceTint * (0.38 + 0.62 * transmittance);
-  let diffuse = 0.28 + 0.72 * max(dot(normal, sunDirection), 0.0);
+  let sunFacing = max(dot(normal, sunDirection), 0.0);
+  let diffuse = 0.16 + 1.12 * pow(sunFacing, 1.3);
 
   let reflectedSun = reflect(-sunDirection, normal);
-  let sunSpecular = pow(max(dot(reflectedSun, viewDirection), 0.0), 120.0) * 1.8;
+  let sunSpecular = pow(max(dot(reflectedSun, viewDirection), 0.0), 110.0) * 2.0;
   let jacobianFoam = 1.0 - smoothstep(0.68, 0.98, input.jacobian);
   let slopeFoam = smoothstep(0.24, 0.62, input.slopeMagnitude) * 0.22;
   let foam = clamp(max(jacobianFoam * 0.42, slopeFoam), 0.0, 0.5);
@@ -125,7 +126,7 @@ fn fragmentMain(input: VertexOutput, @builtin(front_facing) frontFacing: bool) -
     color = mix(heat, vec3<f32>(0.95, 0.96, 0.82), smoothstep(0.2, 0.72, input.slopeMagnitude) * 0.4);
   }
 
-  color = mix(color, vec3<f32>(0.36, 0.94, 0.78), input.probeRing * 0.7);
+  color = mix(color, vec3<f32>(0.36, 0.94, 0.78), input.riderRing * 0.7);
   color = color / (color + vec3<f32>(1.0));
   color = pow(max(color, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.2));
   color = mix(vec3<f32>(0.56, 0.72, 0.77), color, input.edgeBlend);

@@ -456,7 +456,6 @@ export class OceanRenderer {
     cameraPosition: CameraPosition,
     headingXZ: CameraHeading,
     cameraHeight: number,
-    probePosition: CameraPosition,
     riderPosition: CameraPosition,
     riderSurfaceHeight: number,
     riderSlopeX: number,
@@ -480,7 +479,7 @@ export class OceanRenderer {
     uniform.set([time, debugMode(config.debugView), config.tileSize, config.patchDepth], 24);
     uniform.set([cameraPosition.x, 0, cameraPosition.z, 0], 28);
     uniform.set(
-      [probePosition.x, 0, probePosition.z, config.showProbeMarker ? 1 : 0],
+      [riderPosition.x, 0, riderPosition.z, config.showRiderMarker ? 1 : 0],
       32,
     );
     uniform.set([headingXZ.x, 0, headingXZ.z, 0], 36);
