@@ -13,6 +13,20 @@ Open the localhost URL printed by Vite. WebGPU requires a compatible, up-to-date
 
 Create a production build with `npm run build`.
 
+## Deploy to GitHub Pages
+
+The GitHub Actions workflow builds and deploys the game when changes are pushed
+to the default `larger_patch` branch. In the repository's **Settings → Pages**,
+set **Build and deployment → Source** to **GitHub Actions**. The game will be
+available at <https://bennosski.github.io/foil/> after the workflow succeeds.
+You can also run the workflow manually from the Actions tab.
+
+Commit all required source files before pushing, including
+`src/ocean/oceanAudio.ts`. The production build uses relative asset paths so it
+works under the `/foil/` project path. GitHub Pages provides HTTPS, which is
+required for WebGPU outside localhost; players also need a compatible browser
+and GPU.
+
 Ocean sounds are on by default. If the browser blocks autoplay, click or press a key to start them. Mute or adjust their volume under “Playback & view”; the synthesized ambient sound pauses with the simulation and is not synchronized to individual waves.
 
 ## Defaults and domain
