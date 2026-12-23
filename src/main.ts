@@ -7,6 +7,7 @@ import {
   type PreparedSwellModes,
   type SwellSample,
 } from "./ocean/swellProbe";
+import { FoilSpray } from "./renderer/foilSpray";
 import {
   calculateFoilTelemetry,
   DEFAULT_FOIL_PHYSICS,
@@ -33,7 +34,14 @@ function getCanvas(): HTMLCanvasElement {
   return element;
 }
 
+function getSprayCanvas(): HTMLCanvasElement {
+  const element = document.querySelector("#spray-canvas");
+  if (!(element instanceof HTMLCanvasElement)) throw new Error("Missing foil spray canvas.");
+  return element;
+}
+
 const canvas = getCanvas();
+const spray = new FoilSpray(getSprayCanvas());
 
 const initialConfig: OceanConfig = { ...DEFAULT_CONFIG };
 let settings = initialConfig;
@@ -141,11 +149,10 @@ function updateRiderVisualPosition(time: number): void {
   );
 }
 
-function updateRiderSpeedometerPosition(): void {
-  const bounds = canvas.getBoundingClientRect();
+function updateRiderSpeedometerPosition(bounds: DOMRect): Float32Array | null {
   if (bounds.width === 0 || bounds.height === 0) {
     setRiderSpeedometerPosition(null);
-    return;
+    return null;
   }
   const camera = cameraMatrix(
     bounds.width / bounds.height,
@@ -160,11 +167,16 @@ function updateRiderSpeedometerPosition(): void {
     bounds.width,
     bounds.height,
   );
+  const maximumTop = bounds.bottom - 84;
   setRiderSpeedometerPosition(
     screenPoint
-      ? { x: bounds.left + screenPoint.x, y: bounds.top + screenPoint.y + 80 }
+      ? {
+          x: bounds.left + screenPoint.x,
+          y: Math.min(bounds.top + screenPoint.y + 120, maximumTop),
+        }
       : null,
   );
+  return camera.viewProjection;
 }
 
 function advanceRider(delta: number, time: number): void {
@@ -220,6 +232,7 @@ function resizeCanvas(): void {
     canvas.height = height;
     renderer.resize(width, height);
   }
+  spray.resize(width, height);
 }
 
 function reportError(error: unknown): void {
@@ -343,7 +356,8 @@ function renderFrame(timestamp: number): void {
     cameraHeight = settings.cameraHeight;
     cameraHeightInitialized = true;
   }
-  updateRiderSpeedometerPosition();
+  const viewportBounds = canvas.getBoundingClientRect();
+  const viewProjection = updateRiderSpeedometerPosition(viewportBounds);
 
   resizeCanvas();
   const encoder = device.createCommandEncoder({ label: "Ocean frame" });
@@ -365,6 +379,19 @@ function renderFrame(timestamp: number): void {
     riderVisualSample.dEtaDz,
   );
   device.queue.submit([encoder.finish()]);
+  if (viewProjection && viewportBounds.width > 0 && viewportBounds.height > 0) {
+    spray.render({
+      deltaSeconds: simulationDelta,
+      speedMetersPerSecond: riderSpeed,
+      origin: [riderVisualPosition.x, riderVisualSample.eta, riderVisualPosition.z],
+      heading: headingXZ,
+      slopeX: riderVisualSample.dEtaDx,
+      slopeZ: riderVisualSample.dEtaDz,
+      viewProjection,
+      viewportWidth: viewportBounds.width,
+      viewportHeight: viewportBounds.height,
+    });
+  }
 
   if (timestamp - lastHudUpdate > 100) {
     setSimulationTime(simulationTime);
