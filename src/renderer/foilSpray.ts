@@ -7,6 +7,7 @@ interface SprayFrame {
   heading: CameraHeading;
   slopeX: number;
   slopeZ: number;
+  roll: number;
   viewProjection: Float32Array;
   viewportWidth: number;
   viewportHeight: number;
@@ -76,13 +77,25 @@ export class FoilSpray {
     ]);
     const right: Vec3 = [-heading[2], 0, heading[0]];
     const normal = cross(right, forward);
+    const rollCos = Math.cos(frame.roll);
+    const rollSin = Math.sin(frame.roll);
+    const rolledRight: Vec3 = [
+      right[0] * rollCos - normal[0] * rollSin,
+      right[1] * rollCos - normal[1] * rollSin,
+      right[2] * rollCos - normal[2] * rollSin,
+    ];
+    const rolledNormal: Vec3 = [
+      normal[0] * rollCos + right[0] * rollSin,
+      normal[1] * rollCos + right[1] * rollSin,
+      normal[2] * rollCos + right[2] * rollSin,
+    ];
     const speedKnots = frame.speedMetersPerSecond * KNOTS_PER_METER_PER_SECOND;
     const strength = Math.min(
       Math.max((speedKnots - SPRAY_START_KNOTS) / (SPRAY_FULL_KNOTS - SPRAY_START_KNOTS), 0),
       1,
     );
 
-    this.advanceParticles(frame.deltaSeconds, frame, forward, right, normal, strength);
+    this.advanceParticles(frame.deltaSeconds, frame, forward, rolledRight, rolledNormal, strength);
     for (const particle of this.particles) {
       const screenPoint = projectPointToScreen(
         frame.viewProjection,

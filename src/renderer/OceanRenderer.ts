@@ -238,19 +238,19 @@ function appendTorso(
 function createRiderMesh(): RiderMesh {
   const vertices: number[] = [];
   const indices: number[] = [];
-  const BOARD_WIDTH_SCALE = 1.1;
+  const BOARD_WIDTH_SCALE = 1.21;
   const BOARD_LENGTH_SCALE = 1.2;
   const boardOutline: readonly (readonly [number, number])[] = [
     [0, -0.72],
-    [0.14, -0.68],
-    [0.18, -0.55],
-    [0.18, 0.47],
-    [0.12, 0.64],
+    [0.065, -0.65],
+    [0.18, -0.45],
+    [0.18, 0.4],
+    [0.065, 0.64],
     [0, 0.73],
-    [-0.12, 0.64],
-    [-0.18, 0.47],
-    [-0.18, -0.55],
-    [-0.14, -0.68],
+    [-0.065, 0.64],
+    [-0.18, 0.4],
+    [-0.18, -0.45],
+    [-0.065, -0.65],
   ].map(([x, z]) => [x * BOARD_WIDTH_SCALE, z * BOARD_LENGTH_SCALE] as const);
   const wetsuit: readonly [number, number, number] = [0.035, 0.043, 0.052];
   const boots: readonly [number, number, number] = [0.055, 0.064, 0.074];
@@ -524,6 +524,7 @@ export class OceanRenderer {
     riderSurfaceHeight: number,
     riderSlopeX: number,
     riderSlopeZ: number,
+    riderRoll: number,
   ): void {
     const width = Math.max(1, this.canvas.width);
     const height = Math.max(1, this.canvas.height);
@@ -555,7 +556,7 @@ export class OceanRenderer {
       [riderPosition.x, riderSurfaceHeight, riderPosition.z, 1],
       16,
     );
-    this.riderUniformData.set([headingXZ.x, 0, headingXZ.z, 0], 20);
+    this.riderUniformData.set([headingXZ.x, riderRoll, headingXZ.z, 0], 20);
     this.riderUniformData.set([riderSlopeX, 0, riderSlopeZ, 0], 24);
     this.device.queue.writeBuffer(this.riderUniformBuffer, 0, this.riderUniformData);
 

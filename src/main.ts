@@ -62,9 +62,12 @@ const STALL_SPEED_METERS_PER_SECOND = 1 / 1.943844;
 const STALL_RESTART_DELAY_MS = 1000;
 const riderVisualPosition = { x: 0, z: 0 };
 const STEERING_RATE = Math.PI / 4;
+const ROLL_RATE = Math.PI / 4;
+const MAX_ROLL = (25 * Math.PI) / 180;
 const PUMP_DELTA_V = 0.5;
 const PHYSICS_STEP = 1 / 60;
 let headingRadians = INITIAL_CROSS_SWELL_ANGLE;
+let riderRoll = 0;
 let riderSpeed = getInitialRiderSpeed();
 let physicsAccumulator = 0;
 let foilPhysics = { ...DEFAULT_FOIL_PHYSICS };
@@ -142,6 +145,7 @@ function restartSimulation(): boolean {
   setStallMessage(false);
   steeringKeys.clear();
   headingRadians = INITIAL_CROSS_SWELL_ANGLE;
+  riderRoll = 0;
   const initialHeading = waveTravelHeadingRadians + headingRadians;
   headingXZ.x = Math.sin(initialHeading);
   headingXZ.z = -Math.cos(initialHeading);
@@ -172,16 +176,28 @@ function restartSimulation(): boolean {
   return true;
 }
 
-function updateHeading(delta: number): void {
-  const steering =
+function steeringDirection(): number {
+  return (
     Number(steeringKeys.has("KeyD") || steeringKeys.has("ArrowRight")) -
-    Number(steeringKeys.has("KeyA") || steeringKeys.has("ArrowLeft"));
+    Number(steeringKeys.has("KeyA") || steeringKeys.has("ArrowLeft"))
+  );
+}
+
+function updateHeading(delta: number): void {
+  const steering = steeringDirection();
   if (steering === 0) return;
   headingRadians += steering * STEERING_RATE * delta;
   headingRadians = Math.atan2(Math.sin(headingRadians), Math.cos(headingRadians));
   const absoluteHeading = waveTravelHeadingRadians + headingRadians;
   headingXZ.x = Math.sin(absoluteHeading);
   headingXZ.z = -Math.cos(absoluteHeading);
+}
+
+function updateRiderRoll(delta: number): void {
+  const direction = steeringDirection();
+  const target = direction * MAX_ROLL;
+  const step = ROLL_RATE * delta;
+  riderRoll += Math.max(-step, Math.min(step, target - riderRoll));
 }
 
 function updateRiderVisualPosition(time: number): void {
@@ -214,6 +230,7 @@ function getCameraViewProjection(bounds: DOMRect): Float32Array | null {
 
 function advanceRider(delta: number, time: number): void {
   updateHeading(delta);
+  updateRiderRoll(delta);
   updateRiderVisualPosition(time);
   const slope =
     riderVisualSample.dEtaDx * headingXZ.x + riderVisualSample.dEtaDz * headingXZ.z;
@@ -419,6 +436,7 @@ function renderFrame(timestamp: number): void {
     riderVisualSample.eta,
     riderVisualSample.dEtaDx,
     riderVisualSample.dEtaDz,
+    riderRoll,
   );
   device.queue.submit([encoder.finish()]);
   if (viewProjection && viewportBounds.width > 0 && viewportBounds.height > 0) {
@@ -429,6 +447,7 @@ function renderFrame(timestamp: number): void {
       heading: headingXZ,
       slopeX: riderVisualSample.dEtaDx,
       slopeZ: riderVisualSample.dEtaDz,
+      roll: riderRoll,
       viewProjection,
       viewportWidth: viewportBounds.width,
       viewportHeight: viewportBounds.height,
