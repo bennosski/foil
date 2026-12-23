@@ -18,6 +18,7 @@ Create a production build with `npm run build`.
 - JONSWAP: `Hs = 1.5 m`, `Tp = 4 s`, `gamma = 3`.
 - Swell direction is fixed at `0°`; directional spread defaults to `24°` and can be set from `10°` to `60°`.
 - Deep-water dispersion: `omega = sqrt(g * |k|)`.
+- Wave components above 2 Hz are excluded before the spectrum is normalized.
 - Periodic FFT tile: `L = 40 m`, `N = 512` (select 256 in the controls).
 - Visible patch: 120 m × 40 m, extending 60 m to either side and 40 m forward from the camera. The central 40 m uses a 320 × 320 mesh; 40 m-wide side strips use a coarser 80 × 320 mesh and reuse the same periodic FFT fields.
 - The “Show 40 m mesh outlines” view option draws the central mesh in cyan and the side strips in orange. Its top-down inset labels the 320 × 320 center mesh and the 80 × 320 side strips, which may be outside the low camera’s field of view.

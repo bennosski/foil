@@ -2,6 +2,7 @@ import type { OceanConfig } from "./config";
 
 const GRAVITY = 9.81;
 const TWO_PI = 2 * Math.PI;
+const MAX_WAVE_FREQUENCY_HZ = 2;
 const DIRECTION_SAMPLES = 2048;
 const MAX_DOMINANT_MODES = 64;
 
@@ -165,6 +166,7 @@ export function buildInitialSpectrum(config: OceanConfig): InitialSpectrum {
       if (k === 0) continue;
 
       const frequency = Math.sqrt(GRAVITY * k) / TWO_PI;
+      if (frequency > MAX_WAVE_FREQUENCY_HZ) continue;
       const dfDk = frequency / (2 * k);
       const theta = Math.atan2(kz, kx);
       const directional = directionalDensity(
