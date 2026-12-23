@@ -11,6 +11,13 @@ type SettingsChanged = (settings: OceanConfig, resolutionChanged: boolean) => vo
 type PlaybackChanged = (playing: boolean) => void;
 type SoundChanged = (enabled: boolean) => Promise<void>;
 
+export interface RideStats {
+  duration: number;
+  distance: number;
+  topSpeed: number;
+  downwindDistance: number;
+}
+
 function requireElement<T extends HTMLElement>(id: string): T {
   const element = document.getElementById(id);
   if (!(element instanceof HTMLElement)) {
@@ -210,6 +217,27 @@ export function setStatus(message: string, kind: "loading" | "ready" | "error"):
 
 export function setSimulationTime(time: number): void {
   requireElement<HTMLElement>("sim-time").textContent = `${time.toFixed(1)} s`;
+}
+
+export function setRideStats(stats: RideStats): void {
+  const seconds = Math.floor(stats.duration);
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainingSeconds = seconds % 60;
+  const twoDigits = (value: number): string => String(value).padStart(2, "0");
+  const averageSpeed = stats.duration > 0 ? stats.distance / stats.duration : 0;
+  const downwindSpeed = stats.duration > 0 ? stats.downwindDistance / stats.duration : 0;
+  const downwindKnots = downwindSpeed * KNOTS_PER_METER_PER_SECOND;
+
+  requireElement<HTMLElement>("ride-duration").textContent =
+    `${twoDigits(hours)}:${twoDigits(minutes)}:${twoDigits(remainingSeconds)}`;
+  requireElement<HTMLElement>("ride-distance").textContent = `${stats.distance.toFixed(1)} m`;
+  requireElement<HTMLElement>("ride-average-speed").textContent =
+    `${(averageSpeed * KNOTS_PER_METER_PER_SECOND).toFixed(1)} knots`;
+  requireElement<HTMLElement>("ride-top-speed").textContent =
+    `${(stats.topSpeed * KNOTS_PER_METER_PER_SECOND).toFixed(1)} knots`;
+  requireElement<HTMLElement>("ride-downwind-speed").textContent =
+    `${(Math.abs(downwindKnots) < 0.05 ? 0 : downwindKnots).toFixed(1)} knots`;
 }
 
 export function setStallMessage(visible: boolean, showRestartHint = false): void {

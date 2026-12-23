@@ -23,10 +23,12 @@ import {
   bindControls,
   setDomainReadout,
   setFoilTelemetry,
+  setRideStats,
   setRiderSampleReadout,
   setSimulationTime,
   setStallMessage,
   setStatus,
+  type RideStats,
 } from "./ui/controls";
 import { cameraMatrix } from "./renderer/math";
 
@@ -67,10 +69,17 @@ const STEERING_RATE = Math.PI / 4;
 const ROLL_RATE = Math.PI / 4;
 const MAX_ROLL = (25 * Math.PI) / 180;
 const PUMP_DELTA_V = 0.5;
+const PUMP_MAX_SPEED = 12 / 1.943844;
 const PHYSICS_STEP = 1 / 60;
 let headingRadians = INITIAL_CROSS_SWELL_ANGLE;
 let riderRoll = 0;
 let riderSpeed = getInitialRiderSpeed();
+const rideStats: RideStats = {
+  duration: 0,
+  distance: 0,
+  topSpeed: riderSpeed,
+  downwindDistance: 0,
+};
 let physicsAccumulator = 0;
 let foilPhysics = { ...DEFAULT_FOIL_PHYSICS };
 let foilTelemetry: FoilTelemetry = calculateFoilTelemetry(
@@ -116,6 +125,7 @@ function isInteractiveTarget(target: EventTarget | null): boolean {
 
 function bindRiderControls(): void {
   window.addEventListener("keydown", (event) => {
+    if (event.target instanceof HTMLElement && event.target.closest(".ride-stats summary")) return;
     if (stalled) {
       event.preventDefault();
       if (!event.repeat) restartSimulation();
@@ -130,7 +140,10 @@ function bindRiderControls(): void {
     }
     if (event.code === "Space") {
       event.preventDefault();
-      if (!event.repeat) riderSpeed += PUMP_DELTA_V;
+      if (riderSpeed < PUMP_MAX_SPEED) {
+        riderSpeed = Math.min(riderSpeed + PUMP_DELTA_V, PUMP_MAX_SPEED);
+        rideStats.topSpeed = Math.max(rideStats.topSpeed, riderSpeed);
+      }
     }
   });
   window.addEventListener("keyup", (event) => steeringKeys.delete(event.code));
@@ -152,6 +165,12 @@ function restartSimulation(): boolean {
   headingXZ.x = Math.sin(initialHeading);
   headingXZ.z = -Math.cos(initialHeading);
   riderSpeed = getInitialRiderSpeed();
+  Object.assign(rideStats, {
+    duration: 0,
+    distance: 0,
+    topSpeed: riderSpeed,
+    downwindDistance: 0,
+  });
   cameraPosition.x = INITIAL_CAMERA_POSITION.x;
   cameraPosition.z = INITIAL_CAMERA_POSITION.z;
   physicsAccumulator = 0;
@@ -171,6 +190,7 @@ function restartSimulation(): boolean {
     waveTravelDirection,
   );
   setSimulationTime(0);
+  setRideStats(rideStats);
   setRiderSampleReadout(settings.probeModeCount, riderVisualSample, cameraHeight);
   setFoilTelemetry(riderSpeed, (headingRadians * 180) / Math.PI, foilTelemetry);
   setPlaybackState?.(true);
@@ -245,8 +265,15 @@ function advanceRider(delta: number, time: number): void {
     waveTravelDirection,
   );
   riderSpeed = result.speed;
-  cameraPosition.x += headingXZ.x * riderSpeed * delta;
-  cameraPosition.z += headingXZ.z * riderSpeed * delta;
+  const distance = riderSpeed * delta;
+  const dx = headingXZ.x * distance;
+  const dz = headingXZ.z * distance;
+  cameraPosition.x += dx;
+  cameraPosition.z += dz;
+  rideStats.duration += delta;
+  rideStats.distance += distance;
+  rideStats.downwindDistance += dx * waveTravelDirection.x + dz * waveTravelDirection.z;
+  rideStats.topSpeed = Math.max(rideStats.topSpeed, riderSpeed);
   foilTelemetry = result.telemetry;
 }
 
@@ -458,6 +485,7 @@ function renderFrame(timestamp: number): void {
 
   if (stalled || timestamp - lastHudUpdate > 100) {
     setSimulationTime(simulationTime);
+    setRideStats(rideStats);
     setRiderSampleReadout(settings.probeModeCount, riderVisualSample, cameraHeight);
     setFoilTelemetry(riderSpeed, (headingRadians * 180) / Math.PI, foilTelemetry);
     lastHudUpdate = timestamp;
@@ -501,6 +529,7 @@ async function start(): Promise<void> {
   renderer = await OceanRenderer.create(device, canvas, canvasContext, format, compute, settings);
   resizeCanvas();
   setDomainReadout(settings);
+  setRideStats(rideStats);
   setStatus("WebGPU ready", "ready");
 
   setPlaybackState = bindControls(
