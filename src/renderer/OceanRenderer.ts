@@ -20,9 +20,17 @@ function appendBox(
   center: readonly [number, number, number],
   size: readonly [number, number, number],
   color: readonly [number, number, number],
+  rotation: readonly [number, number, number] = [0, 0, 0],
 ): void {
   const [cx, cy, cz] = center;
   const [hx, hy, hz] = size.map((dimension) => dimension / 2);
+  const [rotationX, rotationY, rotationZ] = rotation;
+  const cosX = Math.cos(rotationX);
+  const sinX = Math.sin(rotationX);
+  const cosY = Math.cos(rotationY);
+  const sinY = Math.sin(rotationY);
+  const cosZ = Math.cos(rotationZ);
+  const sinZ = Math.sin(rotationZ);
   const corners: readonly (readonly [number, number, number])[] = [
     [cx - hx, cy - hy, cz - hz],
     [cx + hx, cy - hy, cz - hz],
@@ -34,7 +42,21 @@ function appendBox(
     [cx + hx, cy + hy, cz + hz],
   ];
   const start = vertices.length / RIDER_FLOATS_PER_VERTEX;
-  for (const [x, y, z] of corners) vertices.push(x, y, z, ...color);
+  for (const [x, y, z] of corners) {
+    const localX = x - cx;
+    const localY = y - cy;
+    const localZ = z - cz;
+    const rotatedY = localY * cosX - localZ * sinX;
+    const rotatedZ = localY * sinX + localZ * cosX;
+    const yawedX = localX * cosY + rotatedZ * sinY;
+    const yawedZ = -localX * sinY + rotatedZ * cosY;
+    vertices.push(
+      cx + yawedX * cosZ - rotatedY * sinZ,
+      cy + yawedX * sinZ + rotatedY * cosZ,
+      cz + yawedZ,
+      ...color,
+    );
+  }
   const boxIndices = [
     0, 2, 1, 1, 2, 3,
     4, 5, 6, 5, 7, 6,
@@ -88,13 +110,107 @@ function appendCapsule(
   }
 }
 
+function appendPlanformPrism(
+  vertices: number[],
+  indices: number[],
+  outline: readonly (readonly [number, number])[],
+  centerY: number,
+  thickness: number,
+  color: readonly [number, number, number],
+): void {
+  const start = vertices.length / RIDER_FLOATS_PER_VERTEX;
+  const topY = centerY + thickness / 2;
+  const bottomY = centerY - thickness / 2;
+  const centerX = outline.reduce((sum, point) => sum + point[0], 0) / outline.length;
+  const centerZ = outline.reduce((sum, point) => sum + point[1], 0) / outline.length;
+
+  vertices.push(centerX, topY, centerZ, ...color);
+  vertices.push(centerX, bottomY, centerZ, ...color);
+  for (const [x, z] of outline) vertices.push(x, topY, z, ...color);
+  for (const [x, z] of outline) vertices.push(x, bottomY, z, ...color);
+
+  const topStart = start + 2;
+  const bottomStart = topStart + outline.length;
+  for (let point = 0; point < outline.length; point += 1) {
+    const next = (point + 1) % outline.length;
+    const top = topStart + point;
+    const nextTop = topStart + next;
+    const bottom = bottomStart + point;
+    const nextBottom = bottomStart + next;
+    indices.push(start, top, nextTop);
+    indices.push(start + 1, nextBottom, bottom);
+    indices.push(top, bottom, nextTop, nextTop, bottom, nextBottom);
+  }
+}
+
+function appendFoilWing(
+  vertices: number[],
+  indices: number[],
+  centerY: number,
+  centerZ: number,
+  span: number,
+  rootChord: number,
+  tipChord: number,
+  sweep: number,
+  thickness: number,
+  color: readonly [number, number, number],
+): void {
+  const halfSpan = span / 2;
+  const innerSpan = halfSpan * 0.72;
+  const rootHalfChord = rootChord / 2;
+  const tipHalfChord = tipChord / 2;
+  const innerSweep = sweep * 0.45;
+  const outline: readonly (readonly [number, number])[] = [
+    [-halfSpan, centerZ - sweep - tipHalfChord],
+    [-innerSpan, centerZ - innerSweep - rootHalfChord],
+    [innerSpan, centerZ - innerSweep - rootHalfChord],
+    [halfSpan, centerZ - sweep - tipHalfChord],
+    [halfSpan, centerZ - sweep + tipHalfChord],
+    [innerSpan, centerZ - innerSweep + rootHalfChord],
+    [-innerSpan, centerZ - innerSweep + rootHalfChord],
+    [-halfSpan, centerZ - sweep + tipHalfChord],
+  ];
+  appendPlanformPrism(vertices, indices, outline, centerY, thickness, color);
+}
+
 function createRiderMesh(): RiderMesh {
   const vertices: number[] = [];
   const indices: number[] = [];
-  appendBox(vertices, indices, [0, 0.08, 0], [0.2, 0.045, 1.05], [0.025, 0.09, 0.13]);
-  appendBox(vertices, indices, [0, -0.29, -0.06], [0.045, 0.7, 0.055], [0.08, 0.28, 0.32]);
-  appendBox(vertices, indices, [0, -0.64, -0.06], [0.52, 0.045, 0.13], [0.08, 0.2, 0.25]);
-  appendCapsule(vertices, indices, [0, 0.65, -0.1], 0.05, 1.05, [0.88, 0.68, 0.4]);
+  const boardOutline: readonly (readonly [number, number])[] = [
+    [0, -0.72],
+    [0.14, -0.68],
+    [0.18, -0.55],
+    [0.18, 0.47],
+    [0.12, 0.64],
+    [0, 0.73],
+    [-0.12, 0.64],
+    [-0.18, 0.47],
+    [-0.18, -0.55],
+    [-0.14, -0.68],
+  ];
+  const wetsuit: readonly [number, number, number] = [0.035, 0.043, 0.052];
+  const boots: readonly [number, number, number] = [0.055, 0.064, 0.074];
+
+  appendPlanformPrism(vertices, indices, boardOutline, 0.08, 0.075, [0.78, 0.68, 0.25]);
+  appendBox(vertices, indices, [0, -0.27, -0.06], [0.06, 0.67, 0.075], [0.055, 0.12, 0.15]);
+  appendBox(vertices, indices, [0, -0.58, -0.35], [0.06, 0.07, 0.62], [0.06, 0.11, 0.14]);
+  appendFoilWing(vertices, indices, -0.64, -0.08, 1.0, 0.24, 0.075, 0.07, 0.045, [0.08, 0.19, 0.23]);
+  appendFoilWing(vertices, indices, -0.58, -0.63, 0.4, 0.14, 0.055, 0.035, 0.035, [0.07, 0.14, 0.17]);
+
+  appendBox(vertices, indices, [0, 0.18, 0.31], [0.2, 0.12, 0.12], boots);
+  appendBox(vertices, indices, [0, 0.18, -0.31], [0.2, 0.12, 0.12], boots);
+  appendBox(vertices, indices, [0, 0.37, 0.23], [0.11, 0.28, 0.12], wetsuit, [-0.45, 0, 0]);
+  appendBox(vertices, indices, [0, 0.37, -0.23], [0.11, 0.28, 0.12], wetsuit, [0.45, 0, 0]);
+  appendBox(vertices, indices, [0, 0.57, 0.12], [0.14, 0.28, 0.14], wetsuit, [-0.3, 0, 0]);
+  appendBox(vertices, indices, [0, 0.57, -0.12], [0.14, 0.28, 0.14], wetsuit, [0.3, 0, 0]);
+  appendBox(vertices, indices, [0, 0.72, 0], [0.23, 0.17, 0.31], wetsuit);
+  appendBox(vertices, indices, [0.02, 0.97, 0], [0.25, 0.42, 0.34], wetsuit, [0, 0, -0.1]);
+  appendBox(vertices, indices, [0.14, 1.07, 0.04], [0.25, 0.1, 0.11], wetsuit, [0, 0, -0.18]);
+  appendBox(vertices, indices, [-0.14, 1.07, -0.04], [0.25, 0.1, 0.11], wetsuit, [0, 0, 0.18]);
+  appendBox(vertices, indices, [0.3, 1.01, 0.06], [0.19, 0.09, 0.09], wetsuit);
+  appendBox(vertices, indices, [-0.3, 1.01, -0.06], [0.19, 0.09, 0.09], wetsuit);
+  appendCapsule(vertices, indices, [0.04, 1.3, 0], 0.085, 0.09, [0.015, 0.02, 0.026]);
+
   return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) };
 }
 
@@ -143,7 +259,7 @@ export class OceanRenderer {
   private readonly uniformBuffer: GPUBuffer;
   private readonly uniformData = new Float32Array(40);
   private readonly riderUniformBuffer: GPUBuffer;
-  private readonly riderUniformData = new Float32Array(24);
+  private readonly riderUniformData = new Float32Array(28);
   private readonly vertexBuffer: GPUBuffer;
   private readonly indexBuffer: GPUBuffer;
   private readonly riderVertexBuffer: GPUBuffer;
@@ -177,7 +293,7 @@ export class OceanRenderer {
     });
     this.riderUniformBuffer = device.createBuffer({
       label: "Rider marker uniforms",
-      size: 96,
+      size: 112,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
@@ -310,8 +426,8 @@ export class OceanRenderer {
       primitive: { topology: "triangle-list", cullMode: "none" },
       depthStencil: {
         format: "depth24plus",
-        depthWriteEnabled: false,
-        depthCompare: "always",
+        depthWriteEnabled: true,
+        depthCompare: "less",
       },
     });
 
@@ -341,6 +457,8 @@ export class OceanRenderer {
     probePosition: CameraPosition,
     riderPosition: CameraPosition,
     riderSurfaceHeight: number,
+    riderSlopeX: number,
+    riderSlopeZ: number,
   ): void {
     const width = Math.max(1, this.canvas.width);
     const height = Math.max(1, this.canvas.height);
@@ -371,6 +489,7 @@ export class OceanRenderer {
       16,
     );
     this.riderUniformData.set([headingXZ.x, 0, headingXZ.z, 0], 20);
+    this.riderUniformData.set([riderSlopeX, 0, riderSlopeZ, 0], 24);
     this.device.queue.writeBuffer(this.riderUniformBuffer, 0, this.riderUniformData);
 
     const colorView = this.canvasContext.getCurrentTexture().createView();
@@ -399,11 +518,12 @@ export class OceanRenderer {
     renderPass.end();
 
     const riderPass = encoder.beginRenderPass({
-      label: "Rider and foil marker",
+      label: "Rider and foil marker with self-occlusion",
       colorAttachments: [{ view: colorView, loadOp: "load", storeOp: "store" }],
       depthStencilAttachment: {
         view: this.depthTexture!.createView(),
-        depthLoadOp: "load",
+        depthClearValue: 1,
+        depthLoadOp: "clear",
         depthStoreOp: "store",
       },
     });

@@ -332,6 +332,8 @@ function renderFrame(timestamp: number): void {
     probePosition,
     riderVisualPosition,
     riderVisualSample.eta,
+    riderVisualSample.dEtaDx,
+    riderVisualSample.dEtaDz,
   );
   device.queue.submit([encoder.finish()]);
 
