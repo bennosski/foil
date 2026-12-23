@@ -10,6 +10,11 @@ export interface CameraHeading {
   z: number;
 }
 
+export interface ScreenPoint {
+  x: number;
+  y: number;
+}
+
 function subtract(a: Vec3, b: Vec3): [number, number, number] {
   return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 }
@@ -92,4 +97,33 @@ export function cameraMatrix(
   const view = lookAt(position, target, [0, 1, 0]);
   const projection = perspective((58 * Math.PI) / 180, aspect, 0.1, 150);
   return { viewProjection: multiplyMat4(projection, view), position };
+}
+
+export function projectPointToScreen(
+  viewProjection: Float32Array,
+  point: Vec3,
+  viewportWidth: number,
+  viewportHeight: number,
+): ScreenPoint | null {
+  const [x, y, z] = point;
+  const clipX = viewProjection[0] * x + viewProjection[4] * y + viewProjection[8] * z + viewProjection[12];
+  const clipY = viewProjection[1] * x + viewProjection[5] * y + viewProjection[9] * z + viewProjection[13];
+  const clipW = viewProjection[3] * x + viewProjection[7] * y + viewProjection[11] * z + viewProjection[15];
+  if (clipW <= 0) return null;
+
+  const normalizedX = clipX / clipW;
+  const normalizedY = clipY / clipW;
+  if (
+    !Number.isFinite(normalizedX) ||
+    !Number.isFinite(normalizedY) ||
+    Math.abs(normalizedX) > 1 ||
+    Math.abs(normalizedY) > 1
+  ) {
+    return null;
+  }
+
+  return {
+    x: ((normalizedX + 1) / 2) * viewportWidth,
+    y: ((1 - normalizedY) / 2) * viewportHeight,
+  };
 }

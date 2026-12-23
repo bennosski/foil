@@ -193,9 +193,9 @@ function createRiderMesh(): RiderMesh {
 
   appendPlanformPrism(vertices, indices, boardOutline, 0.08, 0.075, [0.78, 0.68, 0.25]);
   appendBox(vertices, indices, [0, -0.27, -0.06], [0.06, 0.67, 0.075], [0.055, 0.12, 0.15]);
-  appendBox(vertices, indices, [0, -0.58, -0.35], [0.06, 0.07, 0.62], [0.06, 0.11, 0.14]);
-  appendFoilWing(vertices, indices, -0.64, -0.08, 1.0, 0.24, 0.075, 0.07, 0.045, [0.08, 0.19, 0.23]);
-  appendFoilWing(vertices, indices, -0.58, -0.63, 0.4, 0.14, 0.055, 0.035, 0.035, [0.07, 0.14, 0.17]);
+  appendBox(vertices, indices, [0, -0.58, -0.38], [0.06, 0.07, 0.72], [0.06, 0.11, 0.14]);
+  appendFoilWing(vertices, indices, -0.64, -0.08, 1.1, 0.15, 0.035, 0.07, 0.045, [0.08, 0.19, 0.23]);
+  appendFoilWing(vertices, indices, -0.58, -0.63, 0.4, 0.08, 0.03, 0.035, 0.035, [0.07, 0.14, 0.17]);
 
   appendBox(vertices, indices, [0, 0.18, 0.31], [0.2, 0.12, 0.12], boots);
   appendBox(vertices, indices, [0, 0.18, -0.31], [0.2, 0.12, 0.12], boots);
@@ -205,10 +205,10 @@ function createRiderMesh(): RiderMesh {
   appendBox(vertices, indices, [0, 0.57, -0.12], [0.14, 0.28, 0.14], wetsuit, [0.3, 0, 0]);
   appendBox(vertices, indices, [0, 0.72, 0], [0.23, 0.17, 0.31], wetsuit);
   appendBox(vertices, indices, [0.02, 0.97, 0], [0.25, 0.42, 0.34], wetsuit, [0, 0, -0.1]);
-  appendBox(vertices, indices, [0.14, 1.07, 0.04], [0.25, 0.1, 0.11], wetsuit, [0, 0, -0.18]);
-  appendBox(vertices, indices, [-0.14, 1.07, -0.04], [0.25, 0.1, 0.11], wetsuit, [0, 0, 0.18]);
-  appendBox(vertices, indices, [0.3, 1.01, 0.06], [0.19, 0.09, 0.09], wetsuit);
-  appendBox(vertices, indices, [-0.3, 1.01, -0.06], [0.19, 0.09, 0.09], wetsuit);
+  appendBox(vertices, indices, [0.14, 1.07, 0.06], [0.25, 0.1, 0.11], wetsuit, [0, 0, -0.18]);
+  appendBox(vertices, indices, [-0.14, 1.07, 0.06], [0.25, 0.1, 0.11], wetsuit, [0, 0, 0.18]);
+  appendBox(vertices, indices, [0.3, 1.01, 0.08], [0.19, 0.09, 0.09], wetsuit);
+  appendBox(vertices, indices, [-0.3, 1.01, 0.08], [0.19, 0.09, 0.09], wetsuit);
   appendCapsule(vertices, indices, [0.04, 1.3, 0], 0.085, 0.09, [0.015, 0.02, 0.026]);
 
   return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) };

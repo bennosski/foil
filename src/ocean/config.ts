@@ -27,7 +27,7 @@ export interface OceanConfig {
 }
 
 export const DEFAULT_CONFIG: OceanConfig = {
-  resolution: 256,
+  resolution: 512,
   tileSize: 40,
   patchWidth: 40,
   patchDepth: 40,
@@ -41,7 +41,7 @@ export const DEFAULT_CONFIG: OceanConfig = {
   cameraHeight: 2,
   followSwellHeight: true,
   cameraHeightSmoothing: 0.25,
-  pitchDeg: 24,
+  pitchDeg: 15,
   probeModeCount: 32,
   probeNormalization: "preserveSwellOnly",
   showProbeMarker: true,

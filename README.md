@@ -18,7 +18,7 @@ Create a production build with `npm run build`.
 - JONSWAP: `Hs = 1.5 m`, `Tp = 4 s`, `gamma = 3`.
 - Directional spread: `20°`; swell direction defaults straight ahead.
 - Deep-water dispersion: `omega = sqrt(g * |k|)`.
-- Periodic FFT tile: `L = 40 m`, `N = 256` (select 512 in the controls).
+- Periodic FFT tile: `L = 40 m`, `N = 512` (select 256 in the controls).
 - Visible patch: 40 m × 40 m, extending 20 m to either side and 40 m forward from the camera. It samples one full 40 m period in each horizontal direction.
 - Camera: follows the water level at a probe 1 m ahead, maintaining 2 m clearance with 0.25 s smoothing. Disable “Follow swell” to use the manual camera-height control. The view looks forward at a 15° downward pitch. Rider steering and the test boost are described below.
 
@@ -34,9 +34,9 @@ The foil probe is sampled 1 m ahead of the camera in world space. A deterministi
 
 ## Foil-motion prototype
 
-The rider starts 45° to the right of the dominant swell's travel direction at the deep-water peak phase speed, `c = g Tp / (2π)` (about 6.25 m/s for the default 4 s period). Hold `A`/`D` or `←`/`→` to steer at 45°/s; tap `Space` for a test-only +1 m/s speed impulse. The heading offset and speed are shown in the HUD; a live speedometer stays in the simulation-controls header. The 1/60 s fixed-step model advances with the simulation time scale and pauses with playback.
+The rider starts 45° to the right of the dominant swell's travel direction at the deep-water peak phase speed, `c = g Tp / (2π)` (about 6.25 m/s for the default 4 s period). Hold `A`/`D` or `←`/`→` to steer at 45°/s; tap `Space` for a test-only +1 m/s speed impulse. The heading offset and speed are shown in the HUD; speed is shown in the controls header and in a rider-following knots dial with a 20 kt full-scale ring. The 1/60 s fixed-step model advances with the simulation time scale and pauses with playback.
 
-At each step, the slope is the analytic CPU probe gradient projected onto the heading. The model uses `L = m g cos(theta)`, parasitic drag from `q = 0.5 rho v²`, induced drag from `qEff = 0.5 rho max(v, minSpeed)²`, and `a = (-m g sin(theta) - D) / m`. Defaults are `m = 80 kg`, `rho = 1025 kg/m³`, wing area `0.12 m²`, aspect ratio `10`, Oswald efficiency `0.85`, `Cd0 = 0.02`, and minimum induced-drag speed `2 m/s`. A downhill slope in the direction of travel accelerates the rider. The camera remains vertically coupled to the sampled swell; this prototype does not integrate rider height, include water-relative flow, or apply curvature/centripetal forces.
+At each step, the slope is the analytic CPU probe gradient projected onto the heading. The model uses `L = m g cos(theta)`, parasitic drag from `q = 0.5 rho v²`, induced drag from `qEff = 0.5 rho max(v, minSpeed)²`, and `a = (-m g sin(theta) - D) / m`. Defaults are `m = 80 kg`, `rho = 1025 kg/m³`, wing area `0.10 m²` (1000 cm²), aspect ratio `10`, Oswald efficiency `0.85`, `Cd0 = 0.006`, and minimum induced-drag speed `2 m/s`. The controls show wing area in cm² and minimum induced-drag speed in knots, converting those values to SI units for the physics calculations. A downhill slope in the direction of travel accelerates the rider. The camera remains vertically coupled to the sampled swell; this prototype does not integrate rider height, include water-relative flow, or apply curvature/centripetal forces.
 
 The procedural rider and foil are drawn 5 m beyond the 1 m probe along the current heading, and their height and slope are sampled from the same swell modes. The model has a shaped opaque board, black wetsuit, sideways stance, swept front wing, and rear stabilizer. Its local up axis follows the sampled surface normal while its forward axis stays aligned with rider heading, automatically pitching and rolling with the wave. Its render pass clears ocean depth and uses its own depth ordering, so the board hides the mast behind it while the submerged foil remains visible over the water. This visual stand-off keeps the model in the low-angle camera frustum; the probe ring and physics remain at the exact 1 m probe location.
 

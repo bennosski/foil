@@ -21,9 +21,11 @@ import {
   setDomainReadout,
   setFoilTelemetry,
   setProbeReadout,
+  setRiderSpeedometerPosition,
   setSimulationTime,
   setStatus,
 } from "./ui/controls";
+import { cameraMatrix, projectPointToScreen } from "./renderer/math";
 
 function getCanvas(): HTMLCanvasElement {
   const element = document.querySelector("#ocean-canvas");
@@ -136,6 +138,32 @@ function updateRiderVisualPosition(time: number): void {
     0,
     probeModes.amplitudeScale,
     riderVisualSample,
+  );
+}
+
+function updateRiderSpeedometerPosition(): void {
+  const bounds = canvas.getBoundingClientRect();
+  if (bounds.width === 0 || bounds.height === 0) {
+    setRiderSpeedometerPosition(null);
+    return;
+  }
+  const camera = cameraMatrix(
+    bounds.width / bounds.height,
+    cameraHeight,
+    settings.pitchDeg,
+    cameraPosition,
+    headingXZ,
+  );
+  const screenPoint = projectPointToScreen(
+    camera.viewProjection,
+    [riderVisualPosition.x, riderVisualSample.eta, riderVisualPosition.z],
+    bounds.width,
+    bounds.height,
+  );
+  setRiderSpeedometerPosition(
+    screenPoint
+      ? { x: bounds.left + screenPoint.x, y: bounds.top + screenPoint.y + 80 }
+      : null,
   );
 }
 
@@ -315,6 +343,7 @@ function renderFrame(timestamp: number): void {
     cameraHeight = settings.cameraHeight;
     cameraHeightInitialized = true;
   }
+  updateRiderSpeedometerPosition();
 
   resizeCanvas();
   const encoder = device.createCommandEncoder({ label: "Ocean frame" });

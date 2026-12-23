@@ -52,6 +52,69 @@ select {
   touch-action: none;
 }
 
+.rider-speedometer {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  width: 72px;
+  height: 72px;
+  place-items: center;
+  border: 1px solid rgb(221 241 239 / 25%);
+  border-radius: 50%;
+  background: rgb(7 23 35 / 88%);
+  box-shadow: 0 4px 18px rgb(2 15 24 / 25%);
+  color: #effbf5;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.rider-speedometer[hidden] {
+  display: none;
+}
+
+.rider-speedometer svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform: rotate(-90deg);
+}
+
+.rider-speedometer-track,
+.rider-speedometer-progress {
+  fill: none;
+  stroke-width: 3;
+}
+
+.rider-speedometer-track {
+  stroke: rgb(191 224 220 / 28%);
+}
+
+.rider-speedometer-progress {
+  stroke: #8de0c8;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 100ms linear;
+}
+
+.rider-speedometer-reading {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  font-family: "DM Mono", monospace;
+  line-height: 1;
+}
+
+.rider-speedometer-reading output {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.rider-speedometer-reading small {
+  color: #a9d8d0;
+  font-size: 8px;
+}
+
 .brand {
   position: absolute;
   z-index: 2;

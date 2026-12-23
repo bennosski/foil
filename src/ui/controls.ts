@@ -2,6 +2,11 @@ import type { DebugView, OceanConfig, ProbeNormalization } from "../ocean/config
 import type { FoilPhysicsConfig, FoilTelemetry } from "../physics/foilPhysics";
 import type { SwellSample } from "../ocean/swellProbe";
 
+const SQUARE_CENTIMETERS_PER_SQUARE_METER = 10_000;
+const KNOTS_PER_METER_PER_SECOND = 1.943844;
+const RIDER_SPEEDOMETER_MAX_KNOTS = 20;
+const RIDER_SPEEDOMETER_CIRCUMFERENCE = 194.78;
+
 type SettingsChanged = (settings: OceanConfig, resolutionChanged: boolean) => void;
 type PlaybackChanged = (playing: boolean) => void;
 
@@ -201,33 +206,33 @@ export function bindFoilPhysicsControls(
     requireElement<HTMLOutputElement>("mass-value").value = `${numeric("mass").toFixed(0)} kg`;
     requireElement<HTMLOutputElement>("rho-value").value = `${numeric("rho").toFixed(0)} kg/m³`;
     requireElement<HTMLOutputElement>("wing-area-value").value =
-      `${numeric("wing-area").toFixed(2)} m²`;
+      `${numeric("wing-area").toFixed(0)} cm²`;
     requireElement<HTMLOutputElement>("aspect-ratio-value").value =
       numeric("aspect-ratio").toFixed(1);
     requireElement<HTMLOutputElement>("oswald-e-value").value = numeric("oswald-e").toFixed(2);
     requireElement<HTMLOutputElement>("cd0-value").value = numeric("cd0").toFixed(3);
     requireElement<HTMLOutputElement>("min-speed-value").value =
-      `${numeric("min-speed").toFixed(1)} m/s`;
+      `${numeric("min-speed").toFixed(1)} kt`;
   };
   const publish = (): void => {
     onChange({
       mass: numeric("mass"),
       rho: numeric("rho"),
-      wingArea: numeric("wing-area"),
+      wingArea: numeric("wing-area") / SQUARE_CENTIMETERS_PER_SQUARE_METER,
       aspectRatio: numeric("aspect-ratio"),
       oswaldE: numeric("oswald-e"),
       cd0: numeric("cd0"),
-      minSpeed: numeric("min-speed"),
+      minSpeed: numeric("min-speed") / KNOTS_PER_METER_PER_SECOND,
     });
   };
 
   input("mass").value = String(initial.mass);
   input("rho").value = String(initial.rho);
-  input("wing-area").value = String(initial.wingArea);
+  input("wing-area").value = String(initial.wingArea * SQUARE_CENTIMETERS_PER_SQUARE_METER);
   input("aspect-ratio").value = String(initial.aspectRatio);
   input("oswald-e").value = String(initial.oswaldE);
   input("cd0").value = String(initial.cd0);
-  input("min-speed").value = String(initial.minSpeed);
+  input("min-speed").value = String(initial.minSpeed * KNOTS_PER_METER_PER_SECOND);
 
   for (const id of controlIds) {
     input(id).addEventListener("input", () => {
@@ -252,6 +257,19 @@ export function setFoilTelemetry(
   requireElement<HTMLElement>("speedometer-knots").textContent = `${knots.toFixed(1)} kt`;
   requireElement<HTMLElement>("speedometer-fill").style.width =
     `${(speedometerValue / 20) * 100}%`;
+  const riderSpeedometer = requireElement<HTMLElement>("rider-speedometer");
+  riderSpeedometer.setAttribute(
+    "aria-valuenow",
+    Math.min(knots, RIDER_SPEEDOMETER_MAX_KNOTS).toFixed(1),
+  );
+  riderSpeedometer.setAttribute("aria-valuetext", `${knots.toFixed(1)} knots`);
+  requireElement<HTMLOutputElement>("rider-speedometer-value").value = knots.toFixed(1);
+  const progress = document.getElementById("rider-speedometer-progress");
+  if (!(progress instanceof SVGCircleElement)) {
+    throw new Error("Missing rider speedometer progress ring.");
+  }
+  const fill = Math.min(Math.max(knots / RIDER_SPEEDOMETER_MAX_KNOTS, 0), 1);
+  progress.style.strokeDashoffset = String(RIDER_SPEEDOMETER_CIRCUMFERENCE * (1 - fill));
   requireElement<HTMLOutputElement>("foil-speed").value =
     `${speed.toFixed(2)} m/s · ${knots.toFixed(1)} kt`;
   requireElement<HTMLOutputElement>("foil-heading").value = `${headingDeg.toFixed(1)}°`;
@@ -264,4 +282,15 @@ export function setFoilTelemetry(
     `${telemetry.inducedDrag.toFixed(1)} N`;
   requireElement<HTMLOutputElement>("foil-drag-total").value =
     `${telemetry.totalDrag.toFixed(1)} N`;
+}
+
+export function setRiderSpeedometerPosition(position: { x: number; y: number } | null): void {
+  const speedometer = requireElement<HTMLElement>("rider-speedometer");
+  if (!position) {
+    speedometer.hidden = true;
+    return;
+  }
+  speedometer.style.left = `${position.x}px`;
+  speedometer.style.top = `${position.y}px`;
+  speedometer.hidden = false;
 }
