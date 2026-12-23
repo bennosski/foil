@@ -25,6 +25,26 @@
       <details class="hud" open>
         <summary>
           <span>Simulation controls</span>
+          <span
+            id="speedometer"
+            class="speedometer"
+            role="meter"
+            aria-label="Rider speed"
+            aria-valuemin="0"
+            aria-valuemax="20"
+            aria-valuenow="0"
+            aria-valuetext="0.0 m/s"
+          >
+            <span class="speedometer-label">RIDER SPEED</span>
+            <span class="speedometer-reading">
+              <output id="speedometer-speed" aria-live="off">0.0</output>
+              <span class="speedometer-unit">m/s</span>
+              <span id="speedometer-knots" class="speedometer-knots">0.0 kt</span>
+            </span>
+            <span class="speedometer-track" aria-hidden="true">
+              <span id="speedometer-fill"></span>
+            </span>
+          </span>
           <span class="summary-icon" aria-hidden="true">+</span>
         </summary>
         <div class="hud-body">
@@ -113,6 +133,48 @@
           </section>
 
           <section class="control-section">
+            <h2>Foil physics · 1D along heading</h2>
+            <label class="control" for="mass">
+              <span>Rider + foil mass <output id="mass-value"></output></span>
+              <input id="mass" type="range" min="40" max="140" step="1" value="80" />
+            </label>
+            <label class="control" for="rho">
+              <span>Water density <output id="rho-value"></output></span>
+              <input id="rho" type="range" min="950" max="1050" step="5" value="1025" />
+            </label>
+            <label class="control" for="wing-area">
+              <span>Wing area <output id="wing-area-value"></output></span>
+              <input id="wing-area" type="range" min="0.05" max="0.3" step="0.01" value="0.12" />
+            </label>
+            <label class="control" for="aspect-ratio">
+              <span>Aspect ratio <output id="aspect-ratio-value"></output></span>
+              <input id="aspect-ratio" type="range" min="4" max="20" step="0.5" value="10" />
+            </label>
+            <label class="control" for="oswald-e">
+              <span>Oswald efficiency <output id="oswald-e-value"></output></span>
+              <input id="oswald-e" type="range" min="0.5" max="1" step="0.01" value="0.85" />
+            </label>
+            <label class="control" for="cd0">
+              <span>Parasitic drag Cd₀ <output id="cd0-value"></output></span>
+              <input id="cd0" type="range" min="0.005" max="0.08" step="0.001" value="0.02" />
+            </label>
+            <label class="control" for="min-speed">
+              <span>Induced-drag min speed <output id="min-speed-value"></output></span>
+              <input id="min-speed" type="range" min="0.5" max="5" step="0.1" value="2" />
+            </label>
+            <p class="physics-note">A/D or ←/→ steer · tap Space for a +1 m/s pump impulse</p>
+            <div class="foil-telemetry">
+              <span>Speed</span><output id="foil-speed"></output>
+              <span>Heading</span><output id="foil-heading">0.0°</output>
+              <span>Along-heading slope</span><output id="foil-slope"></output>
+              <span>Lift L</span><output id="foil-lift"></output>
+              <span>Parasitic drag</span><output id="foil-drag-parasitic"></output>
+              <span>Induced drag</span><output id="foil-drag-induced"></output>
+              <span>Total drag</span><output id="foil-drag-total"></output>
+            </div>
+          </section>
+
+          <section class="control-section">
             <h2>Foil probe · 1 m ahead</h2>
             <label class="control" for="probe-modes">
               <span>Dominant modes <output id="probe-modes-value"></output></span>
@@ -166,7 +228,7 @@
       </details>
 
       <div class="view-caption">
-        <span>↑ FORWARD · ←/→ LATERAL · ↓ BACK</span>
+        <span>A/D OR ←/→ STEER · SPACE PUMP</span>
         <i></i>
         <span>40 × 40 M PATCH</span>
       </div>

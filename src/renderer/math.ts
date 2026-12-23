@@ -5,6 +5,11 @@ export interface CameraPosition {
   z: number;
 }
 
+export interface CameraHeading {
+  x: number;
+  z: number;
+}
+
 function subtract(a: Vec3, b: Vec3): [number, number, number] {
   return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 }
@@ -74,14 +79,15 @@ export function cameraMatrix(
   height: number,
   pitchDeg: number,
   cameraPosition: CameraPosition,
+  headingXZ: CameraHeading,
 ): { viewProjection: Float32Array; position: Vec3 } {
   const position: Vec3 = [cameraPosition.x, height, cameraPosition.z];
   const lookDistance = 15;
   const pitch = (pitchDeg * Math.PI) / 180;
   const target: Vec3 = [
-    cameraPosition.x,
+    cameraPosition.x + headingXZ.x * lookDistance,
     height - Math.tan(pitch) * lookDistance,
-    cameraPosition.z - lookDistance,
+    cameraPosition.z + headingXZ.z * lookDistance,
   ];
   const view = lookAt(position, target, [0, 1, 0]);
   const projection = perspective((58 * Math.PI) / 180, aspect, 0.1, 150);

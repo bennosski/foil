@@ -5,6 +5,7 @@ struct FrameUniforms {
   params: vec4<f32>,
   cameraOffset: vec4<f32>,
   probePosition: vec4<f32>,
+  headingXZ: vec4<f32>,
 };
 
 struct VertexInput {
@@ -30,7 +31,10 @@ struct VertexOutput {
 @vertex
 fn vertexMain(input: VertexInput) -> VertexOutput {
   let tileSize = frame.params.z;
-  let worldXZ = input.position.xz + frame.cameraOffset.xz;
+  let forward = normalize(frame.headingXZ.xz);
+  let right = vec2<f32>(-forward.y, forward.x);
+  let localXZ = input.position.xz;
+  let worldXZ = frame.cameraOffset.xz + right * localXZ.x - forward * localXZ.y;
   let uv = fract(worldXZ / tileSize);
   let displacement = textureSampleLevel(displacementField, oceanSampler, uv, 0.0);
   let derivatives = textureSampleLevel(derivativeField, oceanSampler, uv, 0.0);

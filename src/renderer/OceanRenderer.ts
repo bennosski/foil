@@ -1,11 +1,102 @@
 import waterShader from "../ocean/shaders/water.wgsl?raw";
 import type { OceanConfig } from "../ocean/config";
 import { OceanCompute } from "../ocean/gpuCompute";
-import { cameraMatrix, type CameraPosition } from "./math";
+import riderShader from "./rider.wgsl?raw";
+import { cameraMatrix, type CameraHeading, type CameraPosition } from "./math";
 
 const GRID_SEGMENTS_X = 320;
 const GRID_SEGMENTS_Z = 160;
 const FLOATS_PER_VERTEX = 3;
+const RIDER_FLOATS_PER_VERTEX = 6;
+
+interface RiderMesh {
+  vertices: Float32Array;
+  indices: Uint32Array;
+}
+
+function appendBox(
+  vertices: number[],
+  indices: number[],
+  center: readonly [number, number, number],
+  size: readonly [number, number, number],
+  color: readonly [number, number, number],
+): void {
+  const [cx, cy, cz] = center;
+  const [hx, hy, hz] = size.map((dimension) => dimension / 2);
+  const corners: readonly (readonly [number, number, number])[] = [
+    [cx - hx, cy - hy, cz - hz],
+    [cx + hx, cy - hy, cz - hz],
+    [cx - hx, cy + hy, cz - hz],
+    [cx + hx, cy + hy, cz - hz],
+    [cx - hx, cy - hy, cz + hz],
+    [cx + hx, cy - hy, cz + hz],
+    [cx - hx, cy + hy, cz + hz],
+    [cx + hx, cy + hy, cz + hz],
+  ];
+  const start = vertices.length / RIDER_FLOATS_PER_VERTEX;
+  for (const [x, y, z] of corners) vertices.push(x, y, z, ...color);
+  const boxIndices = [
+    0, 2, 1, 1, 2, 3,
+    4, 5, 6, 5, 7, 6,
+    0, 4, 2, 4, 6, 2,
+    1, 3, 5, 3, 7, 5,
+    0, 1, 4, 1, 5, 4,
+    2, 6, 3, 6, 7, 3,
+  ];
+  for (const index of boxIndices) indices.push(start + index);
+}
+
+function appendCapsule(
+  vertices: number[],
+  indices: number[],
+  center: readonly [number, number, number],
+  radius: number,
+  straightHeight: number,
+  color: readonly [number, number, number],
+): void {
+  const segments = 10;
+  const halfStraight = straightHeight / 2;
+  const rings: readonly (readonly [number, number])[] = [
+    [-halfStraight - radius, 0],
+    [-halfStraight - radius * 0.7, radius * 0.7],
+    [-halfStraight, radius],
+    [halfStraight, radius],
+    [halfStraight + radius * 0.7, radius * 0.7],
+    [halfStraight + radius, 0],
+  ];
+  const start = vertices.length / RIDER_FLOATS_PER_VERTEX;
+  for (const [height, ringRadius] of rings) {
+    for (let segment = 0; segment < segments; segment += 1) {
+      const angle = (2 * Math.PI * segment) / segments;
+      vertices.push(
+        center[0] + Math.cos(angle) * ringRadius,
+        center[1] + height,
+        center[2] + Math.sin(angle) * ringRadius,
+        ...color,
+      );
+    }
+  }
+  for (let ring = 0; ring < rings.length - 1; ring += 1) {
+    for (let segment = 0; segment < segments; segment += 1) {
+      const next = (segment + 1) % segments;
+      const a = start + ring * segments + segment;
+      const b = start + ring * segments + next;
+      const c = start + (ring + 1) * segments + segment;
+      const d = start + (ring + 1) * segments + next;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+}
+
+function createRiderMesh(): RiderMesh {
+  const vertices: number[] = [];
+  const indices: number[] = [];
+  appendBox(vertices, indices, [0, 0.08, 0], [0.2, 0.045, 1.05], [0.025, 0.09, 0.13]);
+  appendBox(vertices, indices, [0, -0.29, -0.06], [0.045, 0.7, 0.055], [0.08, 0.28, 0.32]);
+  appendBox(vertices, indices, [0, -0.64, -0.06], [0.52, 0.045, 0.13], [0.08, 0.2, 0.25]);
+  appendCapsule(vertices, indices, [0, 0.65, -0.1], 0.05, 1.05, [0.88, 0.68, 0.4]);
+  return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) };
+}
 
 function createMesh(config: OceanConfig): { vertices: Float32Array; indices: Uint32Array } {
   const rowLength = GRID_SEGMENTS_X + 1;
@@ -50,12 +141,19 @@ function debugMode(view: OceanConfig["debugView"]): number {
 
 export class OceanRenderer {
   private readonly uniformBuffer: GPUBuffer;
-  private readonly uniformData = new Float32Array(36);
+  private readonly uniformData = new Float32Array(40);
+  private readonly riderUniformBuffer: GPUBuffer;
+  private readonly riderUniformData = new Float32Array(24);
   private readonly vertexBuffer: GPUBuffer;
   private readonly indexBuffer: GPUBuffer;
+  private readonly riderVertexBuffer: GPUBuffer;
+  private readonly riderIndexBuffer: GPUBuffer;
   private readonly indexCount: number;
+  private readonly riderIndexCount: number;
   private readonly pipeline: GPURenderPipeline;
+  private readonly riderPipeline: GPURenderPipeline;
   private readonly bindGroup: GPUBindGroup;
+  private readonly riderBindGroup: GPUBindGroup;
   private readonly sampler: GPUSampler;
   private depthTexture?: GPUTexture;
   private depthWidth = 0;
@@ -68,11 +166,18 @@ export class OceanRenderer {
     compute: OceanCompute,
     config: OceanConfig,
     pipeline: GPURenderPipeline,
+    riderPipeline: GPURenderPipeline,
   ) {
     this.pipeline = pipeline;
+    this.riderPipeline = riderPipeline;
     this.uniformBuffer = device.createBuffer({
       label: "Camera and water shading uniforms",
-      size: 144,
+      size: 160,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
+    this.riderUniformBuffer = device.createBuffer({
+      label: "Rider marker uniforms",
+      size: 96,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
@@ -91,6 +196,21 @@ export class OceanRenderer {
     device.queue.writeBuffer(this.indexBuffer, 0, indices);
     this.indexCount = indices.length;
 
+    const riderMesh = createRiderMesh();
+    this.riderVertexBuffer = device.createBuffer({
+      label: "Rider board, mast, and capsule vertices",
+      size: riderMesh.vertices.byteLength,
+      usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+    });
+    this.riderIndexBuffer = device.createBuffer({
+      label: "Rider marker triangle indices",
+      size: riderMesh.indices.byteLength,
+      usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
+    });
+    device.queue.writeBuffer(this.riderVertexBuffer, 0, riderMesh.vertices);
+    device.queue.writeBuffer(this.riderIndexBuffer, 0, riderMesh.indices);
+    this.riderIndexCount = riderMesh.indices.length;
+
     this.sampler = device.createSampler({
       label: "Periodic wave field sampler",
       addressModeU: "repeat",
@@ -108,6 +228,11 @@ export class OceanRenderer {
         { binding: 3, resource: this.sampler },
       ],
     });
+    this.riderBindGroup = device.createBindGroup({
+      label: "Rider marker rendering bindings",
+      layout: riderPipeline.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: { buffer: this.riderUniformBuffer } }],
+    });
   }
 
   static async create(
@@ -123,6 +248,13 @@ export class OceanRenderer {
     const errors = compilation.messages.filter((message) => message.type === "error");
     if (errors.length > 0) {
       throw new Error(`Water renderer shader failed to compile:\n${errors.map((error) => error.message).join("\n")}`);
+    }
+
+    const riderModule = device.createShaderModule({ label: "Rider and foil marker", code: riderShader });
+    const riderCompilation = await riderModule.getCompilationInfo();
+    const riderErrors = riderCompilation.messages.filter((message) => message.type === "error");
+    if (riderErrors.length > 0) {
+      throw new Error(`Rider marker shader failed to compile:\n${riderErrors.map((error) => error.message).join("\n")}`);
     }
 
     const pipeline = await device.createRenderPipelineAsync({
@@ -154,7 +286,36 @@ export class OceanRenderer {
       },
     });
 
-    return new OceanRenderer(device, canvas, canvasContext, compute, config, pipeline);
+    const riderPipeline = await device.createRenderPipelineAsync({
+      label: "Rider and foil placeholder",
+      layout: "auto",
+      vertex: {
+        module: riderModule,
+        entryPoint: "vertexMain",
+        buffers: [
+          {
+            arrayStride: RIDER_FLOATS_PER_VERTEX * Float32Array.BYTES_PER_ELEMENT,
+            attributes: [
+              { shaderLocation: 0, offset: 0, format: "float32x3" },
+              { shaderLocation: 1, offset: 12, format: "float32x3" },
+            ],
+          },
+        ],
+      },
+      fragment: {
+        module: riderModule,
+        entryPoint: "fragmentMain",
+        targets: [{ format }],
+      },
+      primitive: { topology: "triangle-list", cullMode: "none" },
+      depthStencil: {
+        format: "depth24plus",
+        depthWriteEnabled: false,
+        depthCompare: "always",
+      },
+    });
+
+    return new OceanRenderer(device, canvas, canvasContext, compute, config, pipeline, riderPipeline);
   }
 
   resize(width: number, height: number): void {
@@ -175,14 +336,23 @@ export class OceanRenderer {
     config: OceanConfig,
     time: number,
     cameraPosition: CameraPosition,
+    headingXZ: CameraHeading,
     cameraHeight: number,
     probePosition: CameraPosition,
+    riderPosition: CameraPosition,
+    riderSurfaceHeight: number,
   ): void {
     const width = Math.max(1, this.canvas.width);
     const height = Math.max(1, this.canvas.height);
     this.resize(width, height);
 
-    const camera = cameraMatrix(width / height, cameraHeight, config.pitchDeg, cameraPosition);
+    const camera = cameraMatrix(
+      width / height,
+      cameraHeight,
+      config.pitchDeg,
+      cameraPosition,
+      headingXZ,
+    );
     const uniform = this.uniformData;
     uniform.set(camera.viewProjection, 0);
     uniform.set([camera.position[0], camera.position[1], camera.position[2], 1], 16);
@@ -193,13 +363,22 @@ export class OceanRenderer {
       [probePosition.x, 0, probePosition.z, config.showProbeMarker ? 1 : 0],
       32,
     );
+    uniform.set([headingXZ.x, 0, headingXZ.z, 0], 36);
     this.device.queue.writeBuffer(this.uniformBuffer, 0, uniform);
+    this.riderUniformData.set(camera.viewProjection, 0);
+    this.riderUniformData.set(
+      [riderPosition.x, riderSurfaceHeight, riderPosition.z, 1],
+      16,
+    );
+    this.riderUniformData.set([headingXZ.x, 0, headingXZ.z, 0], 20);
+    this.device.queue.writeBuffer(this.riderUniformBuffer, 0, this.riderUniformData);
 
+    const colorView = this.canvasContext.getCurrentTexture().createView();
     const renderPass = encoder.beginRenderPass({
       label: "Ocean surface",
       colorAttachments: [
         {
-          view: this.canvasContext.getCurrentTexture().createView(),
+          view: colorView,
           clearValue: { r: 0.56, g: 0.72, b: 0.77, a: 1 },
           loadOp: "clear",
           storeOp: "store",
@@ -218,12 +397,31 @@ export class OceanRenderer {
     renderPass.setIndexBuffer(this.indexBuffer, "uint32");
     renderPass.drawIndexed(this.indexCount);
     renderPass.end();
+
+    const riderPass = encoder.beginRenderPass({
+      label: "Rider and foil marker",
+      colorAttachments: [{ view: colorView, loadOp: "load", storeOp: "store" }],
+      depthStencilAttachment: {
+        view: this.depthTexture!.createView(),
+        depthLoadOp: "load",
+        depthStoreOp: "store",
+      },
+    });
+    riderPass.setPipeline(this.riderPipeline);
+    riderPass.setBindGroup(0, this.riderBindGroup);
+    riderPass.setVertexBuffer(0, this.riderVertexBuffer);
+    riderPass.setIndexBuffer(this.riderIndexBuffer, "uint32");
+    riderPass.drawIndexed(this.riderIndexCount);
+    riderPass.end();
   }
 
   destroy(): void {
     this.uniformBuffer.destroy();
+    this.riderUniformBuffer.destroy();
     this.vertexBuffer.destroy();
     this.indexBuffer.destroy();
+    this.riderVertexBuffer.destroy();
+    this.riderIndexBuffer.destroy();
     this.depthTexture?.destroy();
   }
 }

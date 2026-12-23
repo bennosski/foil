@@ -138,6 +138,65 @@ select {
   transition: transform 160ms ease;
 }
 
+.speedometer {
+  display: flex;
+  min-width: 96px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 7px;
+  border: 1px solid rgb(119 205 190 / 30%);
+  border-radius: 7px;
+  background: rgb(25 65 73 / 76%);
+  letter-spacing: 0;
+  line-height: 1;
+}
+
+.speedometer-label {
+  color: #8eb6b4;
+  font-family: "DM Mono", monospace;
+  font-size: 7px;
+  letter-spacing: 0.1em;
+}
+
+.speedometer-reading {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+}
+
+.speedometer-reading output {
+  color: #effbf5;
+  font-size: 14px;
+}
+
+.speedometer-unit {
+  color: #c3d6d5;
+  font-size: 8px;
+}
+
+.speedometer-knots {
+  margin-left: auto;
+  color: #a9d8d0;
+  font-family: "DM Mono", monospace;
+  font-size: 8px;
+}
+
+.speedometer-track {
+  height: 3px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgb(191 224 220 / 18%);
+}
+
+.speedometer-track > span {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #69c5b9, #d0efbd);
+  transition: width 100ms linear;
+}
+
 .hud[open] .summary-icon {
   transform: rotate(45deg);
 }
@@ -191,6 +250,21 @@ select {
   font-size: 9px;
   line-height: 1.7;
   white-space: pre-line;
+}
+
+.physics-note {
+  margin: 8px 0 12px;
+  color: #a9c5c6;
+  font-size: 9px;
+}
+
+.foil-telemetry {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 7px 10px;
+  align-items: baseline;
+  color: #c3d6d5;
+  font-size: 9px;
 }
 
 .control > span,

@@ -1,4 +1,5 @@
 import type { DebugView, OceanConfig, ProbeNormalization } from "../ocean/config";
+import type { FoilPhysicsConfig, FoilTelemetry } from "../physics/foilPhysics";
 import type { SwellSample } from "../ocean/swellProbe";
 
 type SettingsChanged = (settings: OceanConfig, resolutionChanged: boolean) => void;
@@ -178,4 +179,89 @@ export function setProbeReadout(
     `M ${modeCount} · η ${signed(sample.eta)} m\n` +
     `dη/dx ${signed(sample.dEtaDx)} · dη/dz ${signed(sample.dEtaDz)}\n` +
     `Slope grade ${gradeDeg.toFixed(1)}° · camera y ${cameraHeight.toFixed(2)} m`;
+}
+
+export function bindFoilPhysicsControls(
+  initial: FoilPhysicsConfig,
+  onChange: (config: FoilPhysicsConfig) => void,
+): void {
+  const controlIds = [
+    "mass",
+    "rho",
+    "wing-area",
+    "aspect-ratio",
+    "oswald-e",
+    "cd0",
+    "min-speed",
+  ] as const;
+  const input = (id: (typeof controlIds)[number]): HTMLInputElement =>
+    requireElement<HTMLInputElement>(id);
+  const numeric = (id: (typeof controlIds)[number]): number => Number(input(id).value);
+  const renderReadouts = (): void => {
+    requireElement<HTMLOutputElement>("mass-value").value = `${numeric("mass").toFixed(0)} kg`;
+    requireElement<HTMLOutputElement>("rho-value").value = `${numeric("rho").toFixed(0)} kg/m³`;
+    requireElement<HTMLOutputElement>("wing-area-value").value =
+      `${numeric("wing-area").toFixed(2)} m²`;
+    requireElement<HTMLOutputElement>("aspect-ratio-value").value =
+      numeric("aspect-ratio").toFixed(1);
+    requireElement<HTMLOutputElement>("oswald-e-value").value = numeric("oswald-e").toFixed(2);
+    requireElement<HTMLOutputElement>("cd0-value").value = numeric("cd0").toFixed(3);
+    requireElement<HTMLOutputElement>("min-speed-value").value =
+      `${numeric("min-speed").toFixed(1)} m/s`;
+  };
+  const publish = (): void => {
+    onChange({
+      mass: numeric("mass"),
+      rho: numeric("rho"),
+      wingArea: numeric("wing-area"),
+      aspectRatio: numeric("aspect-ratio"),
+      oswaldE: numeric("oswald-e"),
+      cd0: numeric("cd0"),
+      minSpeed: numeric("min-speed"),
+    });
+  };
+
+  input("mass").value = String(initial.mass);
+  input("rho").value = String(initial.rho);
+  input("wing-area").value = String(initial.wingArea);
+  input("aspect-ratio").value = String(initial.aspectRatio);
+  input("oswald-e").value = String(initial.oswaldE);
+  input("cd0").value = String(initial.cd0);
+  input("min-speed").value = String(initial.minSpeed);
+
+  for (const id of controlIds) {
+    input(id).addEventListener("input", () => {
+      renderReadouts();
+      publish();
+    });
+  }
+  renderReadouts();
+}
+
+export function setFoilTelemetry(
+  speed: number,
+  headingDeg: number,
+  telemetry: FoilTelemetry,
+): void {
+  const knots = speed * 1.943844;
+  const speedometer = requireElement<HTMLElement>("speedometer");
+  const speedometerValue = Math.min(Math.max(speed, 0), 20);
+  speedometer.setAttribute("aria-valuenow", speedometerValue.toFixed(2));
+  speedometer.setAttribute("aria-valuetext", `${speed.toFixed(1)} m/s, ${knots.toFixed(1)} knots`);
+  requireElement<HTMLOutputElement>("speedometer-speed").value = speed.toFixed(1);
+  requireElement<HTMLElement>("speedometer-knots").textContent = `${knots.toFixed(1)} kt`;
+  requireElement<HTMLElement>("speedometer-fill").style.width =
+    `${(speedometerValue / 20) * 100}%`;
+  requireElement<HTMLOutputElement>("foil-speed").value =
+    `${speed.toFixed(2)} m/s · ${knots.toFixed(1)} kt`;
+  requireElement<HTMLOutputElement>("foil-heading").value = `${headingDeg.toFixed(1)}°`;
+  requireElement<HTMLOutputElement>("foil-slope").value =
+    `${telemetry.slopeDeg >= 0 ? "+" : ""}${telemetry.slopeDeg.toFixed(1)}°`;
+  requireElement<HTMLOutputElement>("foil-lift").value = `${telemetry.lift.toFixed(1)} N`;
+  requireElement<HTMLOutputElement>("foil-drag-parasitic").value =
+    `${telemetry.parasiticDrag.toFixed(1)} N`;
+  requireElement<HTMLOutputElement>("foil-drag-induced").value =
+    `${telemetry.inducedDrag.toFixed(1)} N`;
+  requireElement<HTMLOutputElement>("foil-drag-total").value =
+    `${telemetry.totalDrag.toFixed(1)} N`;
 }

@@ -20,11 +20,11 @@ Create a production build with `npm run build`.
 - Deep-water dispersion: `omega = sqrt(g * |k|)`.
 - Periodic FFT tile: `L = 40 m`, `N = 256` (select 512 in the controls).
 - Visible patch: 40 m × 40 m, extending 20 m to either side and 40 m forward from the camera. It samples one full 40 m period in each horizontal direction.
-- Camera: follows the water level at a probe 1 m ahead, maintaining 2 m clearance with 0.25 s smoothing. Disable “Follow swell” to use the manual camera-height control. The view looks forward at a 15° downward pitch. Use ↑/↓ to move forward/backward and ←/→ to move laterally at 8 m/s.
+- Camera: follows the water level at a probe 1 m ahead, maintaining 2 m clearance with 0.25 s smoothing. Disable “Follow swell” to use the manual camera-height control. The view looks forward at a 15° downward pitch. Rider steering and the test boost are described below.
 
 For a 4 s swell, the deep-water peak wavelength is about 25 m. A 40 m square tile contains that wavelength and the view patch spans one full period in each horizontal direction. The rendered mesh follows the camera while the shader wraps world coordinates into the periodic FFT tile, so moving beyond a tile boundary continues the same wave pattern seamlessly. The FFT uses `delta-k = 2*pi/L`; this intentionally compact tile has coarse low-wavenumber resolution, so the prototype is tuned for a dominant swell rather than a broad, statistically rich ocean. Increase `L` in the UI when exploring a wider range of long-wave modes; the view patch remains 40 m × 40 m.
 
-The discrete directional JONSWAP density is converted from frequency/radial wavenumber to the 2D `kx-kz` grid and normalized so its summed variance is `(Hs/4)^2`. Direction spread is a full width at half maximum in degrees, numerically normalized over angle. The direction control is relative to straight ahead (`0°` points toward `-z`). Random initial coefficients use a configurable 32-bit seed (default `0x5eed1234`) so a given setting is repeatable.
+The discrete directional JONSWAP density is converted from frequency/radial wavenumber to the 2D `kx-kz` grid and normalized so its summed variance is `(Hs/4)^2`. Direction spread is a full width at half maximum in degrees, numerically normalized over angle. Because the FFT evolves with a positive time phase, physical wave travel is opposite the spectrum's wavevector direction; at the default `0°`, waves travel toward `+z`. Random initial coefficients use a configurable 32-bit seed (default `0x5eed1234`) so a given setting is repeatable.
 
 ## CPU swell probe
 
@@ -32,10 +32,19 @@ The foil probe is sampled 1 m ahead of the camera in world space. A deterministi
 
 “Preserve swell-only” keeps the selected modes’ original amplitudes. “Rescale total energy” scales those modes so their combined variance matches the realized variance of the full seeded spectrum. The depth argument to `sampleSwellAtPoint` defaults to zero and clamps positive values to the surface.
 
+## Foil-motion prototype
+
+The rider starts 45° to the right of the dominant swell's travel direction at the deep-water peak phase speed, `c = g Tp / (2π)` (about 6.25 m/s for the default 4 s period). Hold `A`/`D` or `←`/`→` to steer at 45°/s; tap `Space` for a test-only +1 m/s speed impulse. The heading offset and speed are shown in the HUD; a live speedometer stays in the simulation-controls header. The 1/60 s fixed-step model advances with the simulation time scale and pauses with playback.
+
+At each step, the slope is the analytic CPU probe gradient projected onto the heading. The model uses `L = m g cos(theta)`, parasitic drag from `q = 0.5 rho v²`, induced drag from `qEff = 0.5 rho max(v, minSpeed)²`, and `a = (-m g sin(theta) - D) / m`. Defaults are `m = 80 kg`, `rho = 1025 kg/m³`, wing area `0.12 m²`, aspect ratio `10`, Oswald efficiency `0.85`, `Cd0 = 0.02`, and minimum induced-drag speed `2 m/s`. A downhill slope in the direction of travel accelerates the rider. The camera remains vertically coupled to the sampled swell; this prototype does not integrate rider height, include water-relative flow, or apply curvature/centripetal forces.
+
+The slim board/mast/rider placeholder is drawn 5 m beyond the 1 m probe along the current heading, and its height is sampled from the same swell modes. This visual stand-off keeps the board and rider silhouette in the low-angle camera frustum; the probe ring and physics remain at the exact 1 m probe location. The marker is rendered on top of the water surface.
+
 ## GPU layout
 
 - `src/ocean/spectrum.ts`: JONSWAP and directional spreading, discrete variance normalization, seeded initial complex coefficients, and the dominant-mode table.
 - `src/ocean/swellProbe.ts`: prepared top-M mode selection and zero-readback CPU elevation/gradient sampling.
+- `src/physics/foilPhysics.ts`: along-heading gravity, hybrid drag, and fixed-step speed update.
 - `src/ocean/shaders/evolve.wgsl`: time evolution plus elevation, horizontal displacement, slopes, and displacement derivatives.
 - `src/ocean/shaders/fft.wgsl`: radix-2 inverse FFT butterflies, bit-reversed input, horizontal then vertical passes.
 - `src/ocean/shaders/pack.wgsl`: inverse-transform normalization and packing to half-float field textures.
