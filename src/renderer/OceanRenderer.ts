@@ -5,7 +5,7 @@ import riderShader from "./rider.wgsl?raw";
 import { cameraMatrix, type CameraHeading, type CameraPosition } from "./math";
 
 const GRID_SEGMENTS_X = 320;
-const GRID_SEGMENTS_Z = 160;
+const GRID_SEGMENTS_Z = 320;
 const FLOATS_PER_VERTEX = 3;
 const RIDER_FLOATS_PER_VERTEX = 6;
 

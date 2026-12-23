@@ -48,7 +48,7 @@ The slim board/mast/rider placeholder is drawn 5 m beyond the 1 m probe along th
 - `src/ocean/shaders/evolve.wgsl`: time evolution plus elevation, horizontal displacement, slopes, and displacement derivatives.
 - `src/ocean/shaders/fft.wgsl`: radix-2 inverse FFT butterflies, bit-reversed input, horizontal then vertical passes.
 - `src/ocean/shaders/pack.wgsl`: inverse-transform normalization and packing to half-float field textures.
-- `src/renderer/OceanRenderer.ts` and `src/ocean/shaders/water.wgsl`: displaced mesh, FFT-derived normals, Fresnel sky reflection, sun specular, teal absorption tint, restrained crest foam, horizon fade, and debug views.
+- `src/renderer/OceanRenderer.ts` and `src/ocean/shaders/water.wgsl`: equally tessellated lateral/forward mesh, displaced surface, FFT-derived normals, Fresnel sky reflection, sun specular, teal absorption tint, restrained crest foam, horizon fade, and debug views.
 - `src/ui/controls.ts`: spectrum, domain, camera, playback, and debug controls.
 
 Horizontal orbital displacement is scaled by the chop control. The default is deliberately conservative; the Jacobian-derived foam cue helps reveal steepening, but it is not a full breaking-wave or fluid simulation. The packed slope and displacement derivative fields are also available for a future CPU-side dominant-mode approximation; this prototype does not read GPU textures back to the CPU.
