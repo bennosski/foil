@@ -13,6 +13,7 @@ import {
   DEFAULT_FOIL_PHYSICS,
   GRAVITY,
   stepFoilSpeed,
+  type HorizontalDirection,
   type FoilTelemetry,
 } from "./physics/foilPhysics";
 import { OceanRenderer } from "./renderer/OceanRenderer";
@@ -22,11 +23,11 @@ import {
   setDomainReadout,
   setFoilTelemetry,
   setProbeReadout,
-  setRiderSpeedometerPosition,
   setSimulationTime,
+  setStallMessage,
   setStatus,
 } from "./ui/controls";
-import { cameraMatrix, projectPointToScreen } from "./renderer/math";
+import { cameraMatrix } from "./renderer/math";
 
 function getCanvas(): HTMLCanvasElement {
   const element = document.querySelector("#ocean-canvas");
@@ -47,32 +48,36 @@ const initialConfig: OceanConfig = { ...DEFAULT_CONFIG };
 let settings = initialConfig;
 const PROBE_FORWARD_DISTANCE = 1;
 const RIDER_VISUAL_OFFSET = 5;
-const cameraPosition = { x: 0, z: 2.5 };
+const INITIAL_CAMERA_POSITION = { x: 0, z: 2.5 };
+const cameraPosition = { ...INITIAL_CAMERA_POSITION };
+const waveTravelDirection: HorizontalDirection = { x: 0, z: 1 };
 // The FFT evolves with +omega*t, so waves travel opposite the spectrum's k direction.
-const waveTravelHeadingRadians = ((DEFAULT_CONFIG.directionDeg + 180) * Math.PI) / 180;
+const waveTravelHeadingRadians = Math.PI;
 const INITIAL_CROSS_SWELL_ANGLE = Math.PI / 4;
 const initialHeadingRadians = waveTravelHeadingRadians + INITIAL_CROSS_SWELL_ANGLE;
 const headingXZ = {
   x: Math.sin(initialHeadingRadians),
   z: -Math.cos(initialHeadingRadians),
 };
+const STALL_SPEED_METERS_PER_SECOND = 1 / 1.943844;
 const probePosition = {
   x: cameraPosition.x + headingXZ.x * PROBE_FORWARD_DISTANCE,
   z: cameraPosition.z + headingXZ.z * PROBE_FORWARD_DISTANCE,
 };
 const riderVisualPosition = { x: 0, z: 0 };
-const FOIL_START_SPEED = (GRAVITY * DEFAULT_CONFIG.peakPeriod) / (2 * Math.PI);
 const STEERING_RATE = Math.PI / 4;
 const PUMP_DELTA_V = 1;
 const PHYSICS_STEP = 1 / 60;
 let headingRadians = INITIAL_CROSS_SWELL_ANGLE;
-let riderSpeed = FOIL_START_SPEED;
+let riderSpeed = getInitialRiderSpeed();
 let physicsAccumulator = 0;
 let foilPhysics = { ...DEFAULT_FOIL_PHYSICS };
 let foilTelemetry: FoilTelemetry = calculateFoilTelemetry(
-  FOIL_START_SPEED,
+  riderSpeed,
   0,
-  DEFAULT_FOIL_PHYSICS,
+  foilPhysics,
+  headingXZ,
+  waveTravelDirection,
 );
 let cameraHeight = DEFAULT_CONFIG.cameraHeight;
 let cameraHeightInitialized = false;
@@ -83,6 +88,8 @@ const steeringKeys = new Set<string>();
 const LEFT_STEERING_KEYS = new Set(["KeyA", "ArrowLeft"]);
 const RIGHT_STEERING_KEYS = new Set(["KeyD", "ArrowRight"]);
 let playing = true;
+let stalled = false;
+let setPlaybackState: ((playing: boolean) => void) | undefined;
 let simulationTime = 0;
 let lastFrameTime = 0;
 let lastHudUpdate = 0;
@@ -94,6 +101,10 @@ let context: GPUCanvasContext | undefined;
 let compute: OceanCompute | undefined;
 let renderer: OceanRenderer | undefined;
 
+function getInitialRiderSpeed(): number {
+  return (GRAVITY * settings.peakPeriod) / (2 * Math.PI);
+}
+
 function isInteractiveTarget(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
@@ -103,7 +114,14 @@ function isInteractiveTarget(target: EventTarget | null): boolean {
 
 function bindRiderControls(): void {
   window.addEventListener("keydown", (event) => {
+    if (stalled) {
+      if (event.repeat) return;
+      event.preventDefault();
+      restartSimulation();
+      return;
+    }
     if (isInteractiveTarget(event.target)) return;
+    if (event.repeat) return;
     if (LEFT_STEERING_KEYS.has(event.code) || RIGHT_STEERING_KEYS.has(event.code)) {
       event.preventDefault();
       steeringKeys.add(event.code);
@@ -116,6 +134,50 @@ function bindRiderControls(): void {
   });
   window.addEventListener("keyup", (event) => steeringKeys.delete(event.code));
   window.addEventListener("blur", () => steeringKeys.clear());
+}
+
+function restartSimulation(): void {
+  if (!stalled) return;
+  stalled = false;
+  setStallMessage(false);
+  steeringKeys.clear();
+  headingRadians = INITIAL_CROSS_SWELL_ANGLE;
+  const initialHeading = waveTravelHeadingRadians + headingRadians;
+  headingXZ.x = Math.sin(initialHeading);
+  headingXZ.z = -Math.cos(initialHeading);
+  riderSpeed = getInitialRiderSpeed();
+  cameraPosition.x = INITIAL_CAMERA_POSITION.x;
+  cameraPosition.z = INITIAL_CAMERA_POSITION.z;
+  physicsAccumulator = 0;
+  simulationTime = 0;
+  lastFrameTime = 0;
+  lastHudUpdate = 0;
+  cameraHeight = DEFAULT_CONFIG.cameraHeight;
+  cameraHeightInitialized = false;
+  updateProbePosition();
+  probeSample = sampleSwellAtPoint(
+    probeModes.modes,
+    probePosition.x,
+    probePosition.z,
+    0,
+    0,
+    probeModes.amplitudeScale,
+    probeSample,
+  );
+  updateRiderVisualPosition(0);
+  const initialSlope = probeSample.dEtaDx * headingXZ.x + probeSample.dEtaDz * headingXZ.z;
+  foilTelemetry = calculateFoilTelemetry(
+    riderSpeed,
+    initialSlope,
+    foilPhysics,
+    headingXZ,
+    waveTravelDirection,
+  );
+  setSimulationTime(0);
+  setProbeReadout(settings.probeModeCount, probeSample, cameraHeight);
+  setFoilTelemetry(riderSpeed, (headingRadians * 180) / Math.PI, foilTelemetry);
+  setPlaybackState?.(true);
+  animationFrame = window.requestAnimationFrame(renderFrame);
 }
 
 function updateHeading(delta: number): void {
@@ -149,9 +211,8 @@ function updateRiderVisualPosition(time: number): void {
   );
 }
 
-function updateRiderSpeedometerPosition(bounds: DOMRect): Float32Array | null {
+function getCameraViewProjection(bounds: DOMRect): Float32Array | null {
   if (bounds.width === 0 || bounds.height === 0) {
-    setRiderSpeedometerPosition(null);
     return null;
   }
   const camera = cameraMatrix(
@@ -160,21 +221,6 @@ function updateRiderSpeedometerPosition(bounds: DOMRect): Float32Array | null {
     settings.pitchDeg,
     cameraPosition,
     headingXZ,
-  );
-  const screenPoint = projectPointToScreen(
-    camera.viewProjection,
-    [riderVisualPosition.x, riderVisualSample.eta, riderVisualPosition.z],
-    bounds.width,
-    bounds.height,
-  );
-  const maximumTop = bounds.bottom - 84;
-  setRiderSpeedometerPosition(
-    screenPoint
-      ? {
-          x: bounds.left + screenPoint.x,
-          y: Math.min(bounds.top + screenPoint.y + 120, maximumTop),
-        }
-      : null,
   );
   return camera.viewProjection;
 }
@@ -192,7 +238,14 @@ function advanceRider(delta: number, time: number): void {
     probeSample,
   );
   const slope = probeSample.dEtaDx * headingXZ.x + probeSample.dEtaDz * headingXZ.z;
-  const result = stepFoilSpeed(riderSpeed, slope, delta, foilPhysics);
+  const result = stepFoilSpeed(
+    riderSpeed,
+    slope,
+    delta,
+    foilPhysics,
+    headingXZ,
+    waveTravelDirection,
+  );
   riderSpeed = result.speed;
   cameraPosition.x += headingXZ.x * riderSpeed * delta;
   cameraPosition.z += headingXZ.z * riderSpeed * delta;
@@ -216,7 +269,6 @@ function isSpectrumChange(a: OceanConfig, b: OceanConfig): boolean {
     a.significantHeight !== b.significantHeight ||
     a.peakPeriod !== b.peakPeriod ||
     a.gamma !== b.gamma ||
-    a.directionDeg !== b.directionDeg ||
     a.spreadDeg !== b.spreadDeg
   );
 }
@@ -328,6 +380,14 @@ function renderFrame(timestamp: number): void {
     physicsAccumulator -= PHYSICS_STEP;
     const stepTime = simulationTime - physicsAccumulator;
     advanceRider(PHYSICS_STEP, stepTime);
+    if (riderSpeed < STALL_SPEED_METERS_PER_SECOND) {
+      stalled = true;
+      physicsAccumulator = 0;
+      computeDirty = true;
+      setStallMessage(true);
+      setPlaybackState?.(false);
+      break;
+    }
   }
   updateProbePosition();
   probeSample = sampleSwellAtPoint(
@@ -341,7 +401,13 @@ function renderFrame(timestamp: number): void {
   );
   updateRiderVisualPosition(simulationTime);
   const slope = probeSample.dEtaDx * headingXZ.x + probeSample.dEtaDz * headingXZ.z;
-  foilTelemetry = calculateFoilTelemetry(riderSpeed, slope, foilPhysics);
+  foilTelemetry = calculateFoilTelemetry(
+    riderSpeed,
+    slope,
+    foilPhysics,
+    headingXZ,
+    waveTravelDirection,
+  );
   if (settings.followSwellHeight) {
     const smoothing = settings.cameraHeightSmoothing;
     const blend = smoothing <= 0 ? 1 : 1 - Math.exp(-delta / smoothing);
@@ -357,7 +423,7 @@ function renderFrame(timestamp: number): void {
     cameraHeightInitialized = true;
   }
   const viewportBounds = canvas.getBoundingClientRect();
-  const viewProjection = updateRiderSpeedometerPosition(viewportBounds);
+  const viewProjection = getCameraViewProjection(viewportBounds);
 
   resizeCanvas();
   const encoder = device.createCommandEncoder({ label: "Ocean frame" });
@@ -393,13 +459,15 @@ function renderFrame(timestamp: number): void {
     });
   }
 
-  if (timestamp - lastHudUpdate > 100) {
+  if (stalled || timestamp - lastHudUpdate > 100) {
     setSimulationTime(simulationTime);
     setProbeReadout(settings.probeModeCount, probeSample, cameraHeight);
     setFoilTelemetry(riderSpeed, (headingRadians * 180) / Math.PI, foilTelemetry);
     lastHudUpdate = timestamp;
   }
-  animationFrame = window.requestAnimationFrame(renderFrame);
+  if (!stalled) {
+    animationFrame = window.requestAnimationFrame(renderFrame);
+  }
 }
 
 async function start(): Promise<void> {
@@ -438,7 +506,11 @@ async function start(): Promise<void> {
   setDomainReadout(settings);
   setStatus("WebGPU ready", "ready");
 
-  bindControls(settings, handleSettingsChanged, (nextPlaying) => {
+  setPlaybackState = bindControls(settings, handleSettingsChanged, (nextPlaying) => {
+    if (stalled && nextPlaying) {
+      restartSimulation();
+      return;
+    }
     playing = nextPlaying;
   });
   bindFoilPhysicsControls(foilPhysics, (next) => {

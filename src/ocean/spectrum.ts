@@ -148,7 +148,7 @@ export function buildInitialSpectrum(config: OceanConfig): InitialSpectrum {
   const peakFrequency = 1 / config.peakPeriod;
   const targetVariance = (config.significantHeight / 4) ** 2;
   // The FFT's positive time phase makes physical wave travel opposite this k direction.
-  const directionRadians = ((config.directionDeg - 90) * Math.PI) / 180;
+  const directionRadians = -Math.PI / 2;
   const spreadRadians = (config.spreadDeg * Math.PI) / 180;
   const spreadExponent = directionExponent(spreadRadians);
   const spreadNormalization = directionNormalization(spreadExponent);

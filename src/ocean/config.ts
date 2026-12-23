@@ -12,7 +12,6 @@ export interface OceanConfig {
   significantHeight: number;
   peakPeriod: number;
   gamma: number;
-  directionDeg: number;
   spreadDeg: number;
   chop: number;
   cameraHeight: number;
@@ -35,8 +34,7 @@ export const DEFAULT_CONFIG: OceanConfig = {
   significantHeight: 2.0,
   peakPeriod: 4,
   gamma: 3,
-  directionDeg: 0,
-  spreadDeg: 20,
+  spreadDeg: 24,
   chop: 0.35,
   cameraHeight: 2,
   followSwellHeight: true,

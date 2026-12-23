@@ -176,6 +176,8 @@ function appendFoilWing(
 function createRiderMesh(): RiderMesh {
   const vertices: number[] = [];
   const indices: number[] = [];
+  const BOARD_WIDTH_SCALE = 1.1;
+  const BOARD_LENGTH_SCALE = 1.2;
   const boardOutline: readonly (readonly [number, number])[] = [
     [0, -0.72],
     [0.14, -0.68],
@@ -187,7 +189,7 @@ function createRiderMesh(): RiderMesh {
     [-0.18, 0.47],
     [-0.18, -0.55],
     [-0.14, -0.68],
-  ];
+  ].map(([x, z]) => [x * BOARD_WIDTH_SCALE, z * BOARD_LENGTH_SCALE] as const);
   const wetsuit: readonly [number, number, number] = [0.035, 0.043, 0.052];
   const boots: readonly [number, number, number] = [0.055, 0.064, 0.074];
 

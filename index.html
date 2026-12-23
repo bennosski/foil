@@ -42,6 +42,10 @@
         </span>
       </div>
       <div id="status" class="status" role="status">Starting WebGPU ocean…</div>
+      <div id="stall-message" class="stall-message" role="alert" hidden>
+        <span>stall</span>
+        <small>Press any key to restart</small>
+      </div>
 
       <header class="brand">
         <span class="brand-mark" aria-hidden="true">F</span>
@@ -62,12 +66,10 @@
             aria-valuemin="0"
             aria-valuemax="20"
             aria-valuenow="0"
-            aria-valuetext="0.0 m/s"
+            aria-valuetext="0.0 knots"
           >
             <span class="speedometer-label">RIDER SPEED</span>
             <span class="speedometer-reading">
-              <output id="speedometer-speed" aria-live="off">0.0</output>
-              <span class="speedometer-unit">m/s</span>
               <span id="speedometer-knots" class="speedometer-knots">0.0 kt</span>
             </span>
             <span class="speedometer-track" aria-hidden="true">
@@ -91,13 +93,9 @@
               <span>Peak enhancement <output id="gamma-value"></output></span>
               <input id="gamma" type="range" min="1" max="5" step="0.1" value="3" />
             </label>
-            <label class="control" for="direction">
-              <span>Direction <output id="direction-value"></output></span>
-              <input id="direction" type="range" min="-180" max="180" step="1" value="0" />
-            </label>
             <label class="control" for="spread">
               <span>Directional spread <output id="spread-value"></output></span>
-              <input id="spread" type="range" min="10" max="120" step="1" value="20" />
+              <input id="spread" type="range" min="10" max="60" step="1" value="24" />
             </label>
             <label class="control" for="chop">
               <span>Horizontal chop <output id="chop-value"></output></span>
@@ -185,11 +183,19 @@
             </label>
             <label class="control" for="cd0">
               <span>Parasitic drag Cd₀ <output id="cd0-value"></output></span>
-              <input id="cd0" type="range" min="0.005" max="0.1" step="0.001" value="0.006" />
+              <input id="cd0" type="range" min="0.005" max="0.015" step="0.001" value="0.01" />
             </label>
             <label class="control" for="min-speed">
               <span>Induced-drag min speed <output id="min-speed-value"></output></span>
               <input id="min-speed" type="range" min="1" max="10" step="0.1" value="3.9" />
+            </label>
+            <label class="control" for="wind-speed">
+              <span>Wind speed <output id="wind-speed-value"></output></span>
+              <input id="wind-speed" type="range" min="0" max="50" step="1" value="20" />
+            </label>
+            <label class="control" for="wind-cda">
+              <span>Wind drag area CdA <output id="wind-cda-value"></output></span>
+              <input id="wind-cda" type="range" min="0" max="1.5" step="0.05" value="0.65" />
             </label>
             <p class="physics-note">A/D or ←/→ steer · tap Space for a +1 m/s pump impulse</p>
             <div class="foil-telemetry">
@@ -199,6 +205,7 @@
               <span>Lift L</span><output id="foil-lift"></output>
               <span>Parasitic drag</span><output id="foil-drag-parasitic"></output>
               <span>Induced drag</span><output id="foil-drag-induced"></output>
+              <span>Wind drag</span><output id="foil-drag-wind"></output>
               <span>Total drag</span><output id="foil-drag-total"></output>
             </div>
           </section>

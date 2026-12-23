@@ -22,13 +22,12 @@ export function bindControls(
   initial: OceanConfig,
   onSettingsChanged: SettingsChanged,
   onPlaybackChanged: PlaybackChanged,
-): void {
+): (playing: boolean) => void {
   let current = initial;
   const rangeIds = [
     "hs",
     "tp",
     "gamma",
-    "direction",
     "spread",
     "chop",
     "tile-size",
@@ -45,8 +44,6 @@ export function bindControls(
     requireElement<HTMLOutputElement>("hs-value").value = `${numeric("hs").toFixed(1)} m`;
     requireElement<HTMLOutputElement>("tp-value").value = `${numeric("tp").toFixed(1)} s`;
     requireElement<HTMLOutputElement>("gamma-value").value = numeric("gamma").toFixed(1);
-    requireElement<HTMLOutputElement>("direction-value").value =
-      `${numeric("direction") > 0 ? "+" : ""}${numeric("direction").toFixed(0)}°`;
     requireElement<HTMLOutputElement>("spread-value").value = `${numeric("spread").toFixed(0)}°`;
     requireElement<HTMLOutputElement>("chop-value").value = numeric("chop").toFixed(2);
     requireElement<HTMLOutputElement>("tile-size-value").value = `${numeric("tile-size").toFixed(0)} m`;
@@ -91,7 +88,6 @@ export function bindControls(
         significantHeight: numeric("hs"),
         peakPeriod: numeric("tp"),
         gamma: numeric("gamma"),
-        directionDeg: numeric("direction"),
         spreadDeg: numeric("spread"),
         chop: numeric("chop"),
         cameraHeight: numeric("camera-height"),
@@ -147,14 +143,16 @@ export function bindControls(
 
   const playButton = requireElement<HTMLButtonElement>("play-toggle");
   let playing = true;
-  playButton.addEventListener("click", () => {
-    playing = !playing;
+  const setPlaying = (nextPlaying: boolean): void => {
+    playing = nextPlaying;
     playButton.textContent = playing ? "Pause" : "Play";
     playButton.setAttribute("aria-pressed", String(playing));
     onPlaybackChanged(playing);
-  });
+  };
+  playButton.addEventListener("click", () => setPlaying(!playing));
 
   renderReadouts();
+  return setPlaying;
 }
 
 export function setStatus(message: string, kind: "loading" | "ready" | "error"): void {
@@ -166,6 +164,10 @@ export function setStatus(message: string, kind: "loading" | "ready" | "error"):
 
 export function setSimulationTime(time: number): void {
   requireElement<HTMLElement>("sim-time").textContent = `${time.toFixed(1)} s`;
+}
+
+export function setStallMessage(visible: boolean): void {
+  requireElement<HTMLElement>("stall-message").hidden = !visible;
 }
 
 export function setDomainReadout(config: OceanConfig): void {
@@ -198,6 +200,8 @@ export function bindFoilPhysicsControls(
     "oswald-e",
     "cd0",
     "min-speed",
+    "wind-speed",
+    "wind-cda",
   ] as const;
   const input = (id: (typeof controlIds)[number]): HTMLInputElement =>
     requireElement<HTMLInputElement>(id);
@@ -213,6 +217,10 @@ export function bindFoilPhysicsControls(
     requireElement<HTMLOutputElement>("cd0-value").value = numeric("cd0").toFixed(3);
     requireElement<HTMLOutputElement>("min-speed-value").value =
       `${numeric("min-speed").toFixed(1)} kt`;
+    requireElement<HTMLOutputElement>("wind-speed-value").value =
+      `${numeric("wind-speed").toFixed(0)} kt`;
+    requireElement<HTMLOutputElement>("wind-cda-value").value =
+      `${numeric("wind-cda").toFixed(2)} m²`;
   };
   const publish = (): void => {
     onChange({
@@ -223,6 +231,8 @@ export function bindFoilPhysicsControls(
       oswaldE: numeric("oswald-e"),
       cd0: numeric("cd0"),
       minSpeed: numeric("min-speed") / KNOTS_PER_METER_PER_SECOND,
+      windSpeed: numeric("wind-speed") / KNOTS_PER_METER_PER_SECOND,
+      windCdA: numeric("wind-cda"),
     });
   };
 
@@ -233,6 +243,8 @@ export function bindFoilPhysicsControls(
   input("oswald-e").value = String(initial.oswaldE);
   input("cd0").value = String(initial.cd0);
   input("min-speed").value = String(initial.minSpeed * KNOTS_PER_METER_PER_SECOND);
+  input("wind-speed").value = String(initial.windSpeed * KNOTS_PER_METER_PER_SECOND);
+  input("wind-cda").value = String(initial.windCdA);
 
   for (const id of controlIds) {
     input(id).addEventListener("input", () => {
@@ -249,21 +261,22 @@ export function setFoilTelemetry(
   telemetry: FoilTelemetry,
 ): void {
   const knots = speed * 1.943844;
+  const knotsText = knots < 1 ? knots.toFixed(2) : knots.toFixed(1);
   const speedometer = requireElement<HTMLElement>("speedometer");
-  const speedometerValue = Math.min(Math.max(speed, 0), 20);
+  const speedometerValue = Math.min(Math.max(knots, 0), 20);
   speedometer.setAttribute("aria-valuenow", speedometerValue.toFixed(2));
-  speedometer.setAttribute("aria-valuetext", `${speed.toFixed(1)} m/s, ${knots.toFixed(1)} knots`);
-  requireElement<HTMLOutputElement>("speedometer-speed").value = speed.toFixed(1);
-  requireElement<HTMLElement>("speedometer-knots").textContent = `${knots.toFixed(1)} kt`;
+  speedometer.setAttribute("aria-valuetext", `${knotsText} knots`);
+  requireElement<HTMLElement>("speedometer-knots").textContent = `${knotsText} kt`;
   requireElement<HTMLElement>("speedometer-fill").style.width =
     `${(speedometerValue / 20) * 100}%`;
   const riderSpeedometer = requireElement<HTMLElement>("rider-speedometer");
+  riderSpeedometer.hidden = false;
   riderSpeedometer.setAttribute(
     "aria-valuenow",
-    Math.min(knots, RIDER_SPEEDOMETER_MAX_KNOTS).toFixed(1),
+    Math.min(knots, RIDER_SPEEDOMETER_MAX_KNOTS).toFixed(knots < 1 ? 2 : 1),
   );
-  riderSpeedometer.setAttribute("aria-valuetext", `${knots.toFixed(1)} knots`);
-  requireElement<HTMLOutputElement>("rider-speedometer-value").value = knots.toFixed(1);
+  riderSpeedometer.setAttribute("aria-valuetext", `${knotsText} knots`);
+  requireElement<HTMLOutputElement>("rider-speedometer-value").value = knotsText;
   const progress = document.getElementById("rider-speedometer-progress");
   if (!(progress instanceof SVGCircleElement)) {
     throw new Error("Missing rider speedometer progress ring.");
@@ -271,7 +284,7 @@ export function setFoilTelemetry(
   const fill = Math.min(Math.max(knots / RIDER_SPEEDOMETER_MAX_KNOTS, 0), 1);
   progress.style.strokeDashoffset = String(RIDER_SPEEDOMETER_CIRCUMFERENCE * (1 - fill));
   requireElement<HTMLOutputElement>("foil-speed").value =
-    `${speed.toFixed(2)} m/s · ${knots.toFixed(1)} kt`;
+    `${speed.toFixed(2)} m/s · ${knotsText} kt`;
   requireElement<HTMLOutputElement>("foil-heading").value = `${headingDeg.toFixed(1)}°`;
   requireElement<HTMLOutputElement>("foil-slope").value =
     `${telemetry.slopeDeg >= 0 ? "+" : ""}${telemetry.slopeDeg.toFixed(1)}°`;
@@ -280,17 +293,8 @@ export function setFoilTelemetry(
     `${telemetry.parasiticDrag.toFixed(1)} N`;
   requireElement<HTMLOutputElement>("foil-drag-induced").value =
     `${telemetry.inducedDrag.toFixed(1)} N`;
+  requireElement<HTMLOutputElement>("foil-drag-wind").value =
+    `${telemetry.windDrag.toFixed(1)} N`;
   requireElement<HTMLOutputElement>("foil-drag-total").value =
     `${telemetry.totalDrag.toFixed(1)} N`;
-}
-
-export function setRiderSpeedometerPosition(position: { x: number; y: number } | null): void {
-  const speedometer = requireElement<HTMLElement>("rider-speedometer");
-  if (!position) {
-    speedometer.hidden = true;
-    return;
-  }
-  speedometer.style.left = `${position.x}px`;
-  speedometer.style.top = `${position.y}px`;
-  speedometer.hidden = false;
 }
