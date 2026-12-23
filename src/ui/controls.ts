@@ -39,12 +39,8 @@ export function bindControls(
   const numeric = (id: string): number => Number(requireElement<HTMLInputElement>(id).value);
   const seedInput = requireElement<HTMLInputElement>("spectrum-seed");
   const followSwell = requireElement<HTMLInputElement>("follow-swell");
-  const meshOutlines = requireElement<HTMLInputElement>("mesh-outlines");
-  const meshLayout = requireElement<HTMLElement>("mesh-layout");
   const cameraSmoothing = requireElement<HTMLInputElement>("camera-smoothing");
   seedInput.value = String(initial.seed >>> 0);
-  meshOutlines.checked = initial.showMeshOutlines;
-  meshLayout.hidden = !initial.showMeshOutlines;
 
   const renderReadouts = (): void => {
     requireElement<HTMLOutputElement>("hs-value").value = `${numeric("hs").toFixed(1)} m`;
@@ -108,7 +104,6 @@ export function bindControls(
         probeNormalization,
         timeScale: Number(requireElement<HTMLSelectElement>("time-scale").value),
         debugView,
-        showMeshOutlines: meshOutlines.checked,
       };
       const resolutionChanged = next.resolution !== current.resolution;
       current = next;
@@ -132,11 +127,6 @@ export function bindControls(
     requireElement<HTMLSelectElement>(id).addEventListener("change", () => publish(false));
   }
   seedInput.addEventListener("change", () => publish(false));
-  meshOutlines.addEventListener("change", () => {
-    meshLayout.hidden = !meshOutlines.checked;
-    publish(false);
-  });
-
   const syncCameraSmoothingAvailability = (): void => {
     cameraSmoothing.disabled = !followSwell.checked;
   };

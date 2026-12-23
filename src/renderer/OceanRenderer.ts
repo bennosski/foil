@@ -546,7 +546,7 @@ export class OceanRenderer {
       28,
     );
     uniform.set(
-      [headingXZ.x, 0, headingXZ.z, config.showMeshOutlines ? 1 : 0],
+      [headingXZ.x, 0, headingXZ.z, 0],
       32,
     );
     this.device.queue.writeBuffer(this.uniformBuffer, 0, uniform);

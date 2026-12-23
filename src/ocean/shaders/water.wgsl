@@ -19,7 +19,6 @@ struct VertexOutput {
   @location(3) slopeMagnitude: f32,
   @location(4) jacobian: f32,
   @location(5) edgeBlend: f32,
-  @location(6) localXZ: vec2<f32>,
 };
 
 @group(0) @binding(0) var<uniform> frame: FrameUniforms;
@@ -61,7 +60,6 @@ fn vertexMain(input: VertexInput) -> VertexOutput {
   output.elevation = displacement.y;
   output.slopeMagnitude = length(vec2<f32>(slopeX, slopeZ));
   output.jacobian = jacobian;
-  output.localXZ = input.position.xz;
   let farBlend = smoothstep(-frame.params.w, -frame.params.w + 3.5, input.position.z);
   let nearBlend = smoothstep(0.0, 3.0, -input.position.z);
   let sideBlend =
@@ -93,9 +91,9 @@ fn fragmentMain(input: VertexOutput, @builtin(front_facing) frontFacing: bool) -
   let fresnel = fresnelBase + (1.0 - fresnelBase) * pow(1.0 - max(dot(normal, viewDirection), 0.0), 5.0);
   let reflection = skyRadiance(reflected);
 
-  let crest = smoothstep(-0.28, 0.8, input.elevation);
-  let deepWater = vec3<f32>(0.012, 0.075, 0.13);
-  let crestWater = vec3<f32>(0.035, 0.36, 0.37);
+  let crest = smoothstep(-0.45, 0.85, input.elevation);
+  let deepWater = vec3<f32>(0.006, 0.04, 0.09);
+  let crestWater = vec3<f32>(0.05, 0.55, 0.46);
   let subsurfaceTint = mix(deepWater, crestWater, crest);
   let opticalDepth = 0.55 + max(-input.elevation, 0.0) * 0.45;
   let transmittance = exp(-vec3<f32>(0.62, 0.34, 0.2) * opticalDepth);
@@ -126,15 +124,6 @@ fn fragmentMain(input: VertexOutput, @builtin(front_facing) frontFacing: bool) -
   color = color / (color + vec3<f32>(1.0));
   color = pow(max(color, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.2));
   color = mix(vec3<f32>(0.56, 0.72, 0.77), color, input.edgeBlend);
-
-  if (frame.headingXZ.w > 0.5) {
-    let xEdgeDistance = abs(abs(input.localXZ.x) - frame.cameraOffset.w);
-    let zEdgeDistance = min(abs(input.localXZ.y), abs(input.localXZ.y + frame.params.w));
-    let edgeDistance = min(xEdgeDistance, zEdgeDistance);
-    let pixelWidth = max(fwidth(input.localXZ.x), fwidth(input.localXZ.y));
-    let outline = 1.0 - smoothstep(pixelWidth * 0.75, pixelWidth * 1.8, edgeDistance);
-    color = mix(color, vec3<f32>(0.08, 0.96, 1.0), outline * 0.95);
-  }
 
   return vec4<f32>(color, 1.0);
 }

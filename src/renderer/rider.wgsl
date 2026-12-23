@@ -21,10 +21,10 @@ struct VertexOutput {
 fn vertexMain(input: VertexInput) -> VertexOutput {
   let forwardXZ = normalize(rider.headingXZ.xz);
   let gradient = rider.surfaceGradient.xz;
-  let normal = normalize(vec3<f32>(-gradient.x, 1.0, -gradient.y));
   let forwardSlope = dot(gradient, forwardXZ);
   let forward = normalize(vec3<f32>(forwardXZ.x, forwardSlope, forwardXZ.y));
-  let right = normalize(cross(forward, normal));
+  let right = vec3<f32>(-forwardXZ.y, 0.0, forwardXZ.x);
+  let normal = cross(right, forward);
   let worldPosition =
     rider.origin.xyz +
     right * input.position.x +

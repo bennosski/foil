@@ -67,14 +67,15 @@ export class FoilSpray {
     context.setTransform(scaleX, 0, 0, scaleY, 0, 0);
     context.clearRect(0, 0, frame.viewportWidth, frame.viewportHeight);
 
-    const normal = normalize([-frame.slopeX, 1, -frame.slopeZ]);
-    const slopeAlongHeading = frame.slopeX * frame.heading.x + frame.slopeZ * frame.heading.z;
+    const heading = normalize([frame.heading.x, 0, frame.heading.z]);
+    const slopeAlongHeading = frame.slopeX * heading[0] + frame.slopeZ * heading[2];
     const forward = normalize([
-      frame.heading.x,
+      heading[0],
       slopeAlongHeading,
-      frame.heading.z,
+      heading[2],
     ]);
-    const right = normalize(cross(forward, normal));
+    const right: Vec3 = [-heading[2], 0, heading[0]];
+    const normal = cross(right, forward);
     const speedKnots = frame.speedMetersPerSecond * KNOTS_PER_METER_PER_SECOND;
     const strength = Math.min(
       Math.max((speedKnots - SPRAY_START_KNOTS) / (SPRAY_FULL_KNOTS - SPRAY_START_KNOTS), 0),

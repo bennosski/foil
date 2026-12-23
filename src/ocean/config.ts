@@ -22,7 +22,6 @@ export interface OceanConfig {
   probeNormalization: ProbeNormalization;
   timeScale: number;
   debugView: DebugView;
-  showMeshOutlines: boolean;
 }
 
 export const DEFAULT_CONFIG: OceanConfig = {
@@ -44,5 +43,4 @@ export const DEFAULT_CONFIG: OceanConfig = {
   probeNormalization: "rescaleEnergy",
   timeScale: 1,
   debugView: "shaded",
-  showMeshOutlines: true,
 };
