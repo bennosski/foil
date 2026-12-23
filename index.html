@@ -11,6 +11,12 @@
   </head>
   <body>
     <main class="scene">
+      <dialog id="start-screen" class="start-screen" aria-labelledby="start-title">
+        <h1 id="start-title">FOIL / OCEAN LAB</h1>
+        <p>Ride the swell</p>
+        <button id="start-button" type="button" autofocus>Play</button>
+        <small>Play requests fullscreen where supported.</small>
+      </dialog>
       <canvas id="ocean-canvas" tabindex="0" aria-label="Animated deep-water swell"></canvas>
       <canvas id="spray-canvas" aria-hidden="true"></canvas>
       <div
@@ -43,6 +49,7 @@
       </div>
       <button id="pump-button" class="pump-button" type="button" aria-label="Pump foil" hidden></button>
       <div id="status" class="status" role="status">Starting WebGPU ocean…</div>
+      <div id="fullscreen-notice" class="fullscreen-notice" role="status" hidden></div>
       <div id="stall-message" class="stall-message" role="alert" hidden>
         <span>stall</span>
         <small id="stall-restart-hint" hidden>

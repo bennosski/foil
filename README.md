@@ -11,6 +11,8 @@ npm run dev
 
 Open the localhost URL printed by Vite. WebGPU requires a compatible, up-to-date browser and a secure context; localhost qualifies. If the browser has no usable WebGPU adapter, the app displays a specific fallback message instead of silently switching to a different renderer.
 
+Press **Play** to start the game and request fullscreen. If fullscreen is unavailable or denied, the game runs in the browser window instead. You can exit fullscreen using your browser's normal controls.
+
 Create a production build with `npm run build`.
 
 ## Deploy to GitHub Pages

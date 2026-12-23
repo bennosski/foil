@@ -45,6 +45,63 @@ select {
     linear-gradient(180deg, #9bbdc5 0%, #557f91 48%, #102c3d 100%);
 }
 
+.start-screen {
+  width: min(360px, calc(100vw - 32px));
+  padding: 32px;
+  border: 1px solid rgb(221 241 239 / 25%);
+  border-radius: 12px;
+  background: #102c3d;
+  color: #eef7f7;
+  text-align: center;
+}
+
+.start-screen::backdrop {
+  background: rgb(2 15 24 / 75%);
+}
+
+.start-screen h1 {
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: 0.1em;
+}
+
+.start-screen p {
+  margin: 12px 0 24px;
+  color: #a9d8d0;
+}
+
+.start-screen button {
+  width: 100%;
+  padding: 12px;
+  border: 0;
+  border-radius: 6px;
+  background: #8de0c8;
+  color: #102c3d;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.start-screen small {
+  display: block;
+  margin-top: 16px;
+  color: #a9d8d0;
+}
+
+.fullscreen-notice {
+  position: absolute;
+  z-index: 6;
+  top: 10px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: #102c3d;
+  color: #eef7f7;
+  text-align: center;
+  transform: translateX(-50%);
+}
+
 #ocean-canvas {
   display: block;
   width: 100%;

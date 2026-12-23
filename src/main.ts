@@ -630,4 +630,31 @@ async function start(): Promise<void> {
   animationFrame = window.requestAnimationFrame(renderFrame);
 }
 
-void start().catch(reportError);
+const startScreen = document.querySelector("#start-screen");
+const startButton = document.querySelector("#start-button");
+const fullscreenNotice = document.querySelector("#fullscreen-notice");
+if (!(startScreen instanceof HTMLDialogElement)) throw new Error("Missing start screen.");
+if (!(startButton instanceof HTMLButtonElement)) throw new Error("Missing start button.");
+if (!(fullscreenNotice instanceof HTMLElement)) throw new Error("Missing fullscreen notice.");
+
+startScreen.addEventListener("cancel", (event) => event.preventDefault());
+startButton.addEventListener("click", () => {
+  startScreen.close();
+  const showFullscreenNotice = (): void => {
+    fullscreenNotice.textContent = "Fullscreen is unavailable. Playing in windowed mode.";
+    fullscreenNotice.hidden = false;
+    window.setTimeout(() => {
+      fullscreenNotice.hidden = true;
+    }, 5000);
+  };
+  if (document.fullscreenEnabled && document.documentElement.requestFullscreen) {
+    void document.documentElement.requestFullscreen().catch((error: unknown) => {
+      console.warn("Fullscreen request failed:", error);
+      showFullscreenNotice();
+    });
+  } else {
+    showFullscreenNotice();
+  }
+  void start().catch(reportError);
+}, { once: true });
+startScreen.showModal();
