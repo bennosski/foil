@@ -9,6 +9,7 @@ const RIDER_SPEEDOMETER_CIRCUMFERENCE = 194.78;
 
 type SettingsChanged = (settings: OceanConfig, resolutionChanged: boolean) => void;
 type PlaybackChanged = (playing: boolean) => void;
+type SoundChanged = (enabled: boolean) => Promise<void>;
 
 function requireElement<T extends HTMLElement>(id: string): T {
   const element = document.getElementById(id);
@@ -22,6 +23,8 @@ export function bindControls(
   initial: OceanConfig,
   onSettingsChanged: SettingsChanged,
   onPlaybackChanged: PlaybackChanged,
+  onSoundChanged: SoundChanged,
+  onSoundVolumeChanged: (volume: number) => void,
 ): (playing: boolean) => void {
   let current = initial;
   const rangeIds = [
@@ -151,6 +154,48 @@ export function bindControls(
     onPlaybackChanged(playing);
   };
   playButton.addEventListener("click", () => setPlaying(!playing));
+
+  const sound = requireElement<HTMLInputElement>("ocean-sound");
+  const soundVolume = requireElement<HTMLInputElement>("sound-volume");
+  const soundStatus = requireElement<HTMLElement>("sound-status");
+  let soundRequest = 0;
+  let waitingForSound = false;
+  const updateSound = (enabled: boolean): void => {
+    const request = ++soundRequest;
+    waitingForSound = enabled;
+    soundVolume.disabled = !enabled;
+    soundStatus.textContent = "If audio is blocked, click or press a key to start ocean sounds.";
+    soundStatus.hidden = !enabled;
+    void onSoundChanged(enabled).then(() => {
+      if (request !== soundRequest) return;
+      waitingForSound = false;
+      soundStatus.hidden = true;
+    }).catch((error: unknown) => {
+      if (request !== soundRequest) return;
+      waitingForSound = false;
+      sound.checked = false;
+      soundVolume.disabled = true;
+      const message = error instanceof Error ? error.message : String(error);
+      soundStatus.textContent = `Ocean sounds unavailable: ${message}`;
+      soundStatus.hidden = false;
+      console.error("Ocean sounds unavailable:", error);
+    });
+  };
+  sound.addEventListener("change", () => updateSound(sound.checked));
+  const retrySoundOnInteraction = (event: Event): void => {
+    if (!waitingForSound || !sound.checked) return;
+    if (event.target instanceof Element && event.target.closest('label[for="ocean-sound"]')) return;
+    updateSound(true);
+  };
+  window.addEventListener("pointerdown", retrySoundOnInteraction);
+  window.addEventListener("keydown", retrySoundOnInteraction);
+  sound.checked = true;
+  updateSound(true);
+  soundVolume.addEventListener("input", () => {
+    const volume = Number(soundVolume.value);
+    requireElement<HTMLOutputElement>("sound-volume-value").value = `${volume}%`;
+    onSoundVolumeChanged(volume / 100);
+  });
 
   renderReadouts();
   return setPlaying;

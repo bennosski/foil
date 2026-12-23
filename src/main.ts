@@ -1,6 +1,7 @@
 import "./style.css";
 import { DEFAULT_CONFIG, type OceanConfig } from "./ocean/config";
 import { OceanCompute } from "./ocean/gpuCompute";
+import { OceanAudio } from "./ocean/oceanAudio";
 import {
   prepareSwellModes,
   sampleSwellAtPoint,
@@ -43,6 +44,7 @@ function getSprayCanvas(): HTMLCanvasElement {
 
 const canvas = getCanvas();
 const spray = new FoilSpray(getSprayCanvas());
+const oceanAudio = new OceanAudio();
 
 const initialConfig: OceanConfig = { ...DEFAULT_CONFIG };
 let settings = initialConfig;
@@ -501,13 +503,20 @@ async function start(): Promise<void> {
   setDomainReadout(settings);
   setStatus("WebGPU ready", "ready");
 
-  setPlaybackState = bindControls(settings, handleSettingsChanged, (nextPlaying) => {
-    if (stalled && nextPlaying) {
-      if (!restartSimulation()) setPlaybackState?.(false);
-      return;
-    }
-    playing = nextPlaying;
-  });
+  setPlaybackState = bindControls(
+    settings,
+    handleSettingsChanged,
+    (nextPlaying) => {
+      if (stalled && nextPlaying) {
+        if (!restartSimulation()) setPlaybackState?.(false);
+        return;
+      }
+      playing = nextPlaying;
+      oceanAudio.setPlaying(nextPlaying);
+    },
+    (enabled) => oceanAudio.setEnabled(enabled),
+    (volume) => oceanAudio.setVolume(volume),
+  );
   bindFoilPhysicsControls(foilPhysics, (next) => {
     foilPhysics = next;
   });
@@ -516,6 +525,7 @@ async function start(): Promise<void> {
 
   device.lost.then((info) => {
     window.cancelAnimationFrame(animationFrame);
+    oceanAudio.setPlaying(false);
     setStatus(`WebGPU device lost: ${info.message || info.reason}`, "error");
   });
   device.addEventListener("uncapturederror", (event) => reportError(event.error));

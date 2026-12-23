@@ -55,7 +55,7 @@
         </div>
       </header>
 
-      <details class="hud" open>
+      <details class="hud">
         <summary>
           <span>Simulation controls</span>
           <span
@@ -257,6 +257,15 @@
                 </select>
               </label>
             </div>
+            <label class="check-control" for="ocean-sound">
+              <input id="ocean-sound" type="checkbox" checked />
+              <span>Ocean sounds</span>
+            </label>
+            <label class="control" for="sound-volume">
+              <span>Sound volume <output id="sound-volume-value">30%</output></span>
+              <input id="sound-volume" type="range" min="0" max="100" step="1" value="30" />
+            </label>
+            <p id="sound-status" class="control-hint" role="status" hidden></p>
             <label class="select-control" for="debug-view">
               <span>Debug view</span>
               <select id="debug-view">

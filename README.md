@@ -13,6 +13,8 @@ Open the localhost URL printed by Vite. WebGPU requires a compatible, up-to-date
 
 Create a production build with `npm run build`.
 
+Ocean sounds are on by default. If the browser blocks autoplay, click or press a key to start them. Mute or adjust their volume under “Playback & view”; the synthesized ambient sound pauses with the simulation and is not synchronized to individual waves.
+
 ## Defaults and domain
 
 - JONSWAP: `Hs = 1.5 m`, `Tp = 4 s`, `gamma = 3`.
