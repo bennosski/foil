@@ -55,6 +55,30 @@
         </div>
       </header>
 
+      <aside id="mesh-layout" class="mesh-layout" aria-label="Top-down mesh layout">
+        <strong>Mesh layout · top-down</strong>
+        <svg viewBox="0 0 360 112" aria-hidden="true">
+          <g class="mesh-layout-side">
+            <rect x="4" y="4" width="112" height="104" rx="4" />
+            <text x="60" y="49">LEFT SIDE</text>
+            <text x="60" y="68">40 × 40 m</text>
+            <text x="60" y="88">80 × 320</text>
+          </g>
+          <g class="mesh-layout-center">
+            <rect x="124" y="4" width="112" height="104" rx="4" />
+            <text x="180" y="49">CENTER</text>
+            <text x="180" y="68">40 × 40 m</text>
+            <text x="180" y="88">320 × 320</text>
+          </g>
+          <g class="mesh-layout-side">
+            <rect x="244" y="4" width="112" height="104" rx="4" />
+            <text x="300" y="49">RIGHT SIDE</text>
+            <text x="300" y="68">40 × 40 m</text>
+            <text x="300" y="88">80 × 320</text>
+          </g>
+        </svg>
+      </aside>
+
       <details class="hud" open>
         <summary>
           <span>Simulation controls</span>
@@ -97,9 +121,19 @@
               <span>Directional spread <output id="spread-value"></output></span>
               <input id="spread" type="range" min="10" max="60" step="1" value="24" />
             </label>
-            <label class="control" for="chop">
-              <span>Horizontal chop <output id="chop-value"></output></span>
-              <input id="chop" type="range" min="0" max="0.8" step="0.01" value="0.35" />
+            <label class="control" for="horizontal-displacement-factor">
+              <span>
+                Horizontal orbital displacement factor
+                <output id="horizontal-displacement-factor-value"></output>
+              </span>
+              <input
+                id="horizontal-displacement-factor"
+                type="range"
+                min="0"
+                max="1"
+                step="0.01"
+                value="0"
+              />
             </label>
             <label class="select-control" for="spectrum-seed">
               <span>Spectrum seed</span>
@@ -138,11 +172,11 @@
                 min="0.5"
                 max="5"
                 step="0.1"
-                value="2"
+                value="2.6"
               />
             </label>
             <label class="check-control" for="follow-swell">
-              <input id="follow-swell" type="checkbox" checked />
+              <input id="follow-swell" type="checkbox" />
               <span>Follow water surface at rider</span>
             </label>
             <p class="control-hint">
@@ -203,7 +237,7 @@
               <span>Wind drag area CdA <output id="wind-cda-value"></output></span>
               <input id="wind-cda" type="range" min="0" max="1.5" step="0.05" value="0.65" />
             </label>
-            <p class="physics-note">A/D or ←/→ steer · tap Space for a +1 m/s pump impulse</p>
+            <p class="physics-note">A/D or ←/→ steer · tap Space for a +0.5 m/s pump impulse</p>
             <div class="foil-telemetry">
               <span>Speed</span><output id="foil-speed"></output>
               <span>Heading</span><output id="foil-heading">0.0°</output>
@@ -225,13 +259,9 @@
             <label class="select-control" for="probe-normalization">
               <span>Mode energy</span>
               <select id="probe-normalization">
-                <option value="preserveSwellOnly" selected>Preserve swell-only</option>
-                <option value="rescaleEnergy">Rescale total energy</option>
+                <option value="preserveSwellOnly">Preserve swell-only</option>
+                <option value="rescaleEnergy" selected>Rescale total energy</option>
               </select>
-            </label>
-            <label class="check-control" for="rider-marker">
-              <input id="rider-marker" type="checkbox" />
-              <span>Draw rider sample marker</span>
             </label>
             <output id="rider-sample-readout" class="rider-sample-readout" aria-live="off">
               M 32 · η +0.00 m
@@ -259,11 +289,15 @@
                 <option value="heatmap">Height / slope</option>
               </select>
             </label>
+            <label class="check-control" for="mesh-outlines">
+              <input id="mesh-outlines" type="checkbox" checked />
+              <span>Show 40 m mesh outlines</span>
+            </label>
           </section>
 
           <footer class="hud-foot">
             <span class="live-dot"></span>
-            <span id="hud-readout">40 m × 40 m patch</span>
+            <span id="hud-readout">120 m × 40 m view</span>
             <span id="sim-time">0.0 s</span>
           </footer>
         </div>
@@ -272,7 +306,7 @@
       <div class="view-caption">
         <span>A/D OR ←/→ STEER · SPACE PUMP</span>
         <i></i>
-        <span>40 × 40 M PATCH</span>
+        <span>120 × 40 M OCEAN</span>
       </div>
     </main>
     <script type="module" src="/src/main.ts"></script>

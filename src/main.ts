@@ -62,7 +62,7 @@ const STALL_SPEED_METERS_PER_SECOND = 1 / 1.943844;
 const STALL_RESTART_DELAY_MS = 1000;
 const riderVisualPosition = { x: 0, z: 0 };
 const STEERING_RATE = Math.PI / 4;
-const PUMP_DELTA_V = 1;
+const PUMP_DELTA_V = 0.5;
 const PHYSICS_STEP = 1 / 60;
 let headingRadians = INITIAL_CROSS_SWELL_ANGLE;
 let riderSpeed = getInitialRiderSpeed();
@@ -341,7 +341,9 @@ function handleSettingsChanged(next: OceanConfig, resolutionChanged: boolean): v
       computeDirty = true;
     } else {
       activeCompute.setConfig(next);
-      if (previous.chop !== next.chop) computeDirty = true;
+      if (previous.horizontalDisplacementFactor !== next.horizontalDisplacementFactor) {
+        computeDirty = true;
+      }
     }
   }
   if (spectrumChanged || probeSelectionChanged) updateProbeModes(activeCompute, next);
@@ -403,7 +405,7 @@ function renderFrame(timestamp: number): void {
   resizeCanvas();
   const encoder = device.createCommandEncoder({ label: "Ocean frame" });
   if (playing || computeDirty) {
-    compute.encode(encoder, simulationTime, settings.chop);
+    compute.encode(encoder, simulationTime, settings.horizontalDisplacementFactor);
     computeDirty = false;
   }
   renderer.encode(

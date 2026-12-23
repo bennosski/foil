@@ -172,6 +172,60 @@ select {
   pointer-events: none;
 }
 
+.mesh-layout {
+  position: absolute;
+  z-index: 2;
+  top: 88px;
+  left: 30px;
+  width: min(320px, calc(100vw - 32px));
+  padding: 10px 12px 8px;
+  border: 1px solid rgb(221 241 239 / 24%);
+  border-radius: 9px;
+  background: rgb(7 23 35 / 78%);
+  box-shadow: 0 5px 18px rgb(2 15 24 / 22%);
+  color: #eaf7f4;
+  pointer-events: none;
+}
+
+.mesh-layout[hidden] {
+  display: none;
+}
+
+.mesh-layout strong {
+  display: block;
+  margin-bottom: 5px;
+  color: #c6dfdb;
+  font-family: "DM Mono", monospace;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.mesh-layout svg {
+  display: block;
+  width: 100%;
+}
+
+.mesh-layout rect {
+  fill: rgb(255 255 255 / 5%);
+  stroke-width: 3;
+}
+
+.mesh-layout text {
+  fill: #f0f8f6;
+  font-family: "DM Mono", monospace;
+  font-size: 12px;
+  text-anchor: middle;
+}
+
+.mesh-layout-side rect {
+  stroke: #ff7b32;
+}
+
+.mesh-layout-center rect {
+  stroke: #26e6f4;
+}
+
 .brand-mark {
   display: grid;
   width: 37px;
@@ -573,6 +627,12 @@ input:focus-visible {
   .brand {
     top: 16px;
     left: 16px;
+  }
+
+  .mesh-layout {
+    top: 66px;
+    left: 16px;
+    width: min(280px, calc(100vw - 32px));
   }
 
   .hud {

@@ -4,7 +4,6 @@ struct FrameUniforms {
   sunDirection: vec4<f32>,
   params: vec4<f32>,
   cameraOffset: vec4<f32>,
-  riderPosition: vec4<f32>,
   headingXZ: vec4<f32>,
 };
 
@@ -20,7 +19,7 @@ struct VertexOutput {
   @location(3) slopeMagnitude: f32,
   @location(4) jacobian: f32,
   @location(5) edgeBlend: f32,
-  @location(6) riderRing: f32,
+  @location(6) localXZ: vec2<f32>,
 };
 
 @group(0) @binding(0) var<uniform> frame: FrameUniforms;
@@ -62,14 +61,12 @@ fn vertexMain(input: VertexInput) -> VertexOutput {
   output.elevation = displacement.y;
   output.slopeMagnitude = length(vec2<f32>(slopeX, slopeZ));
   output.jacobian = jacobian;
+  output.localXZ = input.position.xz;
   let farBlend = smoothstep(-40.0, -36.5, input.position.z);
   let nearBlend = smoothstep(0.0, 3.0, -input.position.z);
-  let sideBlend = 1.0 - smoothstep(18.5, 20.0, abs(input.position.x));
+  let sideBlend =
+    1.0 - smoothstep(frame.cameraOffset.w - 1.5, frame.cameraOffset.w, abs(input.position.x));
   output.edgeBlend = farBlend * nearBlend * sideBlend;
-  let riderRadius = length(worldXZ - frame.riderPosition.xz);
-  let riderRingDistance = abs(riderRadius - 0.22);
-  output.riderRing =
-    frame.riderPosition.w * (1.0 - smoothstep(0.04, 0.12, riderRingDistance));
   return output;
 }
 
@@ -126,9 +123,26 @@ fn fragmentMain(input: VertexOutput, @builtin(front_facing) frontFacing: bool) -
     color = mix(heat, vec3<f32>(0.95, 0.96, 0.82), smoothstep(0.2, 0.72, input.slopeMagnitude) * 0.4);
   }
 
-  color = mix(color, vec3<f32>(0.36, 0.94, 0.78), input.riderRing * 0.7);
   color = color / (color + vec3<f32>(1.0));
   color = pow(max(color, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.2));
   color = mix(vec3<f32>(0.56, 0.72, 0.77), color, input.edgeBlend);
+
+  if (frame.headingXZ.w > 0.5) {
+    let outerHalfWidth = frame.cameraOffset.w;
+    let centerHalfWidth = outerHalfWidth / 3.0;
+    let xEdgeDistance = min(
+      abs(abs(input.localXZ.x) - centerHalfWidth),
+      abs(abs(input.localXZ.x) - outerHalfWidth),
+    );
+    let zEdgeDistance = min(abs(input.localXZ.y), abs(input.localXZ.y + frame.params.w));
+    let edgeDistance = min(xEdgeDistance, zEdgeDistance);
+    let pixelWidth = max(fwidth(input.localXZ.x), fwidth(input.localXZ.y));
+    let outline = 1.0 - smoothstep(pixelWidth * 0.75, pixelWidth * 1.8, edgeDistance);
+    let centerColor = vec3<f32>(0.08, 0.96, 1.0);
+    let sideColor = vec3<f32>(1.0, 0.43, 0.08);
+    let outlineColor = select(sideColor, centerColor, abs(input.localXZ.x) <= centerHalfWidth);
+    color = mix(color, outlineColor, outline * 0.95);
+  }
+
   return vec4<f32>(color, 1.0);
 }

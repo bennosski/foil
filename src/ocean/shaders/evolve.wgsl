@@ -3,7 +3,7 @@ struct EvolveParams {
   tileSize: f32,
   gravity: f32,
   time: f32,
-  chop: f32,
+  horizontalDisplacementFactor: f32,
   padding: vec3<f32>,
 };
 
@@ -55,13 +55,13 @@ fn main(@builtin(global_invocation_id) invocation: vec3<u32>) {
   let hBackward = multiplyComplex(vec2<f32>(h0[oppositeIndex].x, -h0[oppositeIndex].y), backward);
   let h = hForward + hBackward;
 
-  let displacementX = vec2<f32>(h.y, -h.x) * (kx / k) * params.chop;
-  let displacementZ = vec2<f32>(h.y, -h.x) * (kz / k) * params.chop;
+  let displacementX = vec2<f32>(h.y, -h.x) * (kx / k) * params.horizontalDisplacementFactor;
+  let displacementZ = vec2<f32>(h.y, -h.x) * (kz / k) * params.horizontalDisplacementFactor;
   let slopeX = vec2<f32>(-h.y, h.x) * kx;
   let slopeZ = vec2<f32>(-h.y, h.x) * kz;
-  let derivativeXX = h * (kx * kx / k) * params.chop;
-  let derivativeZZ = h * (kz * kz / k) * params.chop;
-  let derivativeXZ = h * (kx * kz / k) * params.chop;
+  let derivativeXX = h * (kx * kx / k) * params.horizontalDisplacementFactor;
+  let derivativeZZ = h * (kz * kz / k) * params.horizontalDisplacementFactor;
+  let derivativeXZ = h * (kx * kz / k) * params.horizontalDisplacementFactor;
 
   writeField(0u, index, h, count);
   writeField(1u, index, displacementX, count);

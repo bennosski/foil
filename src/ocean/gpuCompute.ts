@@ -232,14 +232,18 @@ export class OceanCompute {
     this.device.queue.writeBuffer(this.spectrumBuffer, 0, spectrum.coefficients);
   }
 
-  encode(encoder: GPUCommandEncoder, time: number, chop: number): void {
+  encode(
+    encoder: GPUCommandEncoder,
+    time: number,
+    horizontalDisplacementFactor: number,
+  ): void {
     const uniform = new ArrayBuffer(48);
     const view = new DataView(uniform);
     view.setUint32(0, this.resolution, true);
     view.setFloat32(4, this.config.tileSize, true);
     view.setFloat32(8, 9.81, true);
     view.setFloat32(12, time, true);
-    view.setFloat32(16, chop, true);
+    view.setFloat32(16, horizontalDisplacementFactor, true);
     this.device.queue.writeBuffer(this.evolveUniform, 0, uniform);
 
     const pass = encoder.beginComputePass({ label: "Ocean spectrum and inverse FFT" });

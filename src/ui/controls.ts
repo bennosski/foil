@@ -29,7 +29,7 @@ export function bindControls(
     "tp",
     "gamma",
     "spread",
-    "chop",
+    "horizontal-displacement-factor",
     "tile-size",
     "camera-height",
     "camera-smoothing",
@@ -39,15 +39,20 @@ export function bindControls(
   const numeric = (id: string): number => Number(requireElement<HTMLInputElement>(id).value);
   const seedInput = requireElement<HTMLInputElement>("spectrum-seed");
   const followSwell = requireElement<HTMLInputElement>("follow-swell");
+  const meshOutlines = requireElement<HTMLInputElement>("mesh-outlines");
+  const meshLayout = requireElement<HTMLElement>("mesh-layout");
   const cameraSmoothing = requireElement<HTMLInputElement>("camera-smoothing");
   seedInput.value = String(initial.seed >>> 0);
+  meshOutlines.checked = initial.showMeshOutlines;
+  meshLayout.hidden = !initial.showMeshOutlines;
 
   const renderReadouts = (): void => {
     requireElement<HTMLOutputElement>("hs-value").value = `${numeric("hs").toFixed(1)} m`;
     requireElement<HTMLOutputElement>("tp-value").value = `${numeric("tp").toFixed(1)} s`;
     requireElement<HTMLOutputElement>("gamma-value").value = numeric("gamma").toFixed(1);
     requireElement<HTMLOutputElement>("spread-value").value = `${numeric("spread").toFixed(0)}°`;
-    requireElement<HTMLOutputElement>("chop-value").value = numeric("chop").toFixed(2);
+    requireElement<HTMLOutputElement>("horizontal-displacement-factor-value").value =
+      numeric("horizontal-displacement-factor").toFixed(2);
     requireElement<HTMLOutputElement>("tile-size-value").value = `${numeric("tile-size").toFixed(0)} m`;
     requireElement<HTMLOutputElement>("camera-height-value").value =
       `${numeric("camera-height").toFixed(1)} m`;
@@ -94,16 +99,16 @@ export function bindControls(
         peakPeriod: numeric("tp"),
         gamma: numeric("gamma"),
         spreadDeg: numeric("spread"),
-        chop: numeric("chop"),
+        horizontalDisplacementFactor: numeric("horizontal-displacement-factor"),
         cameraHeight: numeric("camera-height"),
         followSwellHeight: requireElement<HTMLInputElement>("follow-swell").checked,
         cameraHeightSmoothing: numeric("camera-smoothing"),
         pitchDeg: numeric("pitch"),
         probeModeCount: numeric("probe-modes"),
         probeNormalization,
-        showRiderMarker: requireElement<HTMLInputElement>("rider-marker").checked,
         timeScale: Number(requireElement<HTMLSelectElement>("time-scale").value),
         debugView,
+        showMeshOutlines: meshOutlines.checked,
       };
       const resolutionChanged = next.resolution !== current.resolution;
       current = next;
@@ -127,6 +132,10 @@ export function bindControls(
     requireElement<HTMLSelectElement>(id).addEventListener("change", () => publish(false));
   }
   seedInput.addEventListener("change", () => publish(false));
+  meshOutlines.addEventListener("change", () => {
+    meshLayout.hidden = !meshOutlines.checked;
+    publish(false);
+  });
 
   const syncCameraSmoothingAvailability = (): void => {
     cameraSmoothing.disabled = !followSwell.checked;
@@ -137,7 +146,7 @@ export function bindControls(
     renderReadouts();
     publish(false);
   });
-  for (const id of ["probe-normalization", "rider-marker"] as const) {
+  for (const id of ["probe-normalization"] as const) {
     requireElement<HTMLSelectElement | HTMLInputElement>(id).addEventListener("change", () =>
       publish(false),
     );
@@ -175,7 +184,7 @@ export function setStallMessage(visible: boolean, showRestartHint = false): void
 
 export function setDomainReadout(config: OceanConfig): void {
   requireElement<HTMLElement>("hud-readout").textContent =
-    `${config.patchWidth} m × ${config.patchDepth} m patch · ${config.resolution}² FFT`;
+    `${config.patchWidth * 3} m × ${config.patchDepth} m view · ${config.resolution}² FFT`;
 }
 
 export function setRiderSampleReadout(

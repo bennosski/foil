@@ -13,16 +13,16 @@ export interface OceanConfig {
   peakPeriod: number;
   gamma: number;
   spreadDeg: number;
-  chop: number;
+  horizontalDisplacementFactor: number;
   cameraHeight: number;
   followSwellHeight: boolean;
   cameraHeightSmoothing: number;
   pitchDeg: number;
   probeModeCount: number;
   probeNormalization: ProbeNormalization;
-  showRiderMarker: boolean;
   timeScale: number;
   debugView: DebugView;
+  showMeshOutlines: boolean;
 }
 
 export const DEFAULT_CONFIG: OceanConfig = {
@@ -35,14 +35,14 @@ export const DEFAULT_CONFIG: OceanConfig = {
   peakPeriod: 4,
   gamma: 3,
   spreadDeg: 24,
-  chop: 0.35,
-  cameraHeight: 2,
-  followSwellHeight: true,
+  horizontalDisplacementFactor: 0,
+  cameraHeight: 2.6,
+  followSwellHeight: false,
   cameraHeightSmoothing: 0.25,
   pitchDeg: 15,
   probeModeCount: 32,
-  probeNormalization: "preserveSwellOnly",
-  showRiderMarker: false,
+  probeNormalization: "rescaleEnergy",
   timeScale: 1,
   debugView: "shaded",
+  showMeshOutlines: true,
 };
