@@ -76,11 +76,14 @@ function appendCapsule(
   straightHeight: number,
   color: readonly [number, number, number],
   rotationZ = 0,
+  rotationY = 0,
 ): void {
   const segments = 14;
   const halfStraight = straightHeight / 2;
   const cosRotation = Math.cos(rotationZ);
   const sinRotation = Math.sin(rotationZ);
+  const cosYaw = Math.cos(rotationY);
+  const sinYaw = Math.sin(rotationY);
   const rings: readonly (readonly [number, number])[] = [
     [-halfStraight - radius, 0],
     [-halfStraight - radius * 0.7, radius * 0.7],
@@ -94,10 +97,12 @@ function appendCapsule(
     for (let segment = 0; segment < segments; segment += 1) {
       const angle = (2 * Math.PI * segment) / segments;
       const localX = Math.cos(angle) * ringRadius;
+      const rotatedX = localX * cosRotation - height * sinRotation;
+      const localZ = Math.sin(angle) * ringRadius;
       vertices.push(
-        center[0] + localX * cosRotation - height * sinRotation,
+        center[0] + rotatedX * cosYaw + localZ * sinYaw,
         center[1] + localX * sinRotation + height * cosRotation,
-        center[2] + Math.sin(angle) * ringRadius,
+        center[2] - rotatedX * sinYaw + localZ * cosYaw,
         ...color,
       );
     }
@@ -242,15 +247,31 @@ function createRiderMesh(): RiderMesh {
   const BOARD_LENGTH_SCALE = 1.2;
   const boardOutline: readonly (readonly [number, number])[] = [
     [0, -0.72],
-    [0.065, -0.65],
+    [0.025, -0.70],
+    [0.06, -0.67],
+    [0.10, -0.63],
+    [0.14, -0.58],
+    [0.17, -0.52],
     [0.18, -0.45],
     [0.18, 0.4],
-    [0.065, 0.64],
+    [0.174, 0.48],
+    [0.155, 0.55],
+    [0.12, 0.61],
+    [0.07, 0.67],
+    [0.025, 0.71],
     [0, 0.73],
-    [-0.065, 0.64],
+    [-0.025, 0.71],
+    [-0.07, 0.67],
+    [-0.12, 0.61],
+    [-0.155, 0.55],
+    [-0.174, 0.48],
     [-0.18, 0.4],
     [-0.18, -0.45],
-    [-0.065, -0.65],
+    [-0.17, -0.52],
+    [-0.14, -0.58],
+    [-0.10, -0.63],
+    [-0.06, -0.67],
+    [-0.025, -0.70],
   ].map(([x, z]) => [x * BOARD_WIDTH_SCALE, z * BOARD_LENGTH_SCALE] as const);
   const wetsuit: readonly [number, number, number] = [0.035, 0.043, 0.052];
   const boots: readonly [number, number, number] = [0.055, 0.064, 0.074];
@@ -263,18 +284,20 @@ function createRiderMesh(): RiderMesh {
 
   appendCapsule(vertices, indices, [0, 0.18, 0.31], 0.055, 0.12, boots, Math.PI / 2);
   appendCapsule(vertices, indices, [0, 0.18, -0.31], 0.055, 0.12, boots, Math.PI / 2);
-  appendBox(vertices, indices, [0, 0.37, 0.23], [0.11, 0.28, 0.12], wetsuit, [-0.45, 0, 0]);
-  appendBox(vertices, indices, [0, 0.37, -0.23], [0.11, 0.28, 0.12], wetsuit, [0.45, 0, 0]);
-  appendBox(vertices, indices, [0, 0.57, 0.12], [0.14, 0.28, 0.14], wetsuit, [-0.3, 0, 0]);
-  appendBox(vertices, indices, [0, 0.57, -0.12], [0.14, 0.28, 0.14], wetsuit, [0.3, 0, 0]);
+  appendBox(vertices, indices, [0.025, 0.37, 0.23], [0.11, 0.28, 0.12], wetsuit, [-0.45, 0, -0.2]);
+  appendBox(vertices, indices, [0.025, 0.37, -0.23], [0.11, 0.28, 0.12], wetsuit, [0.45, 0, -0.2]);
+  appendBox(vertices, indices, [0.015, 0.57, 0.12], [0.14, 0.28, 0.14], wetsuit, [-0.3, 0, 0.3]);
+  appendBox(vertices, indices, [0.015, 0.57, -0.12], [0.14, 0.28, 0.14], wetsuit, [0.3, 0, 0.3]);
   for (const side of [-1, 1]) {
     appendCapsule(vertices, indices, [0, 0.25, side * 0.29], 0.045, 0.09, wetsuit);
   }
   appendTorso(vertices, indices, wetsuit);
-  for (const side of [-1, 1]) {
-    appendCapsule(vertices, indices, [side * 0.17, 1.075, 0.1], 0.052, 0.12, wetsuit, -side * 1.65);
-    appendCapsule(vertices, indices, [side * 0.28, 1.055, 0.1], 0.044, 0.1, wetsuit, -side * 1.72);
-  }
+  appendCapsule(vertices, indices, [0.105, 1.0, 0.14], 0.052, 0.14, wetsuit, 0.8, -0.5);
+  appendCapsule(vertices, indices, [0.182, 0.915, 0.182], 0.052, 0, wetsuit);
+  appendCapsule(vertices, indices, [0.262, 0.864, 0.226], 0.044, 0.12, wetsuit, 0.8 + Math.PI / 12, -0.5);
+  appendCapsule(vertices, indices, [0.14, 1.025, -0.14], 0.052, 0.14, wetsuit, 0.85);
+  appendCapsule(vertices, indices, [0.23, 0.945, -0.14], 0.052, 0, wetsuit);
+  appendCapsule(vertices, indices, [0.329, 0.978, -0.14], 0.044, 0.12, wetsuit, -1.25);
   appendCapsule(vertices, indices, [0.04, 1.3, 0], 0.085, 0.09, [0.015, 0.02, 0.026]);
 
   return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) };
