@@ -4,9 +4,8 @@ import { OceanCompute } from "../ocean/gpuCompute";
 import riderShader from "./rider.wgsl?raw";
 import { cameraMatrix, type CameraHeading, type CameraPosition } from "./math";
 
-const GRID_SEGMENTS_X = 320;
-const GRID_SEGMENTS_Z = 320;
-const SIDE_GRID_SEGMENTS_X = GRID_SEGMENTS_X / 4;
+const GRID_SEGMENTS_X = 640;
+const GRID_SEGMENTS_Z = 640;
 const FLOATS_PER_VERTEX = 3;
 const RIDER_FLOATS_PER_VERTEX = 6;
 
@@ -316,51 +315,6 @@ function createMesh(config: OceanConfig): { vertices: Float32Array; indices: Uin
   return { vertices, indices };
 }
 
-function createSideMesh(config: OceanConfig): { vertices: Float32Array; indices: Uint32Array } {
-  const rowLength = SIDE_GRID_SEGMENTS_X + 1;
-  const verticesPerPatch = (GRID_SEGMENTS_Z + 1) * rowLength;
-  const bounds: readonly (readonly [number, number])[] = [
-    [-1.5 * config.patchWidth, -0.5 * config.patchWidth],
-    [0.5 * config.patchWidth, 1.5 * config.patchWidth],
-  ];
-  const vertices = new Float32Array(bounds.length * verticesPerPatch * FLOATS_PER_VERTEX);
-  const indices = new Uint32Array(
-    bounds.length * SIDE_GRID_SEGMENTS_X * GRID_SEGMENTS_Z * 6,
-  );
-  let index = 0;
-
-  for (let patch = 0; patch < bounds.length; patch += 1) {
-    const vertexOffset = patch * verticesPerPatch;
-    const [xStart, xEnd] = bounds[patch];
-    let vertex = vertexOffset * FLOATS_PER_VERTEX;
-    for (let iz = 0; iz <= GRID_SEGMENTS_Z; iz += 1) {
-      const z = (-config.patchDepth * iz) / GRID_SEGMENTS_Z;
-      for (let ix = 0; ix <= SIDE_GRID_SEGMENTS_X; ix += 1) {
-        const x = xStart + ((xEnd - xStart) * ix) / SIDE_GRID_SEGMENTS_X;
-        vertices[vertex++] = x;
-        vertices[vertex++] = 0;
-        vertices[vertex++] = z;
-      }
-    }
-
-    for (let iz = 0; iz < GRID_SEGMENTS_Z; iz += 1) {
-      for (let ix = 0; ix < SIDE_GRID_SEGMENTS_X; ix += 1) {
-        const a = vertexOffset + iz * rowLength + ix;
-        const b = a + 1;
-        const c = a + rowLength;
-        const d = c + 1;
-        indices[index++] = a;
-        indices[index++] = b;
-        indices[index++] = c;
-        indices[index++] = b;
-        indices[index++] = d;
-        indices[index++] = c;
-      }
-    }
-  }
-  return { vertices, indices };
-}
-
 function debugMode(view: OceanConfig["debugView"]): number {
   if (view === "normals") return 1;
   if (view === "heatmap") return 2;
@@ -374,12 +328,9 @@ export class OceanRenderer {
   private readonly riderUniformData = new Float32Array(28);
   private readonly vertexBuffer: GPUBuffer;
   private readonly indexBuffer: GPUBuffer;
-  private readonly sideVertexBuffer: GPUBuffer;
-  private readonly sideIndexBuffer: GPUBuffer;
   private readonly riderVertexBuffer: GPUBuffer;
   private readonly riderIndexBuffer: GPUBuffer;
   private readonly indexCount: number;
-  private readonly sideIndexCount: number;
   private readonly riderIndexCount: number;
   private readonly pipeline: GPURenderPipeline;
   private readonly riderPipeline: GPURenderPipeline;
@@ -414,7 +365,7 @@ export class OceanRenderer {
 
     const { vertices, indices } = createMesh(config);
     this.vertexBuffer = device.createBuffer({
-      label: "40 by 40 meter water patch mesh",
+      label: "Central water patch mesh",
       size: vertices.byteLength,
       usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
     });
@@ -426,21 +377,6 @@ export class OceanRenderer {
     device.queue.writeBuffer(this.vertexBuffer, 0, vertices);
     device.queue.writeBuffer(this.indexBuffer, 0, indices);
     this.indexCount = indices.length;
-
-    const sideMesh = createSideMesh(config);
-    this.sideVertexBuffer = device.createBuffer({
-      label: "Low-resolution lateral water strips",
-      size: sideMesh.vertices.byteLength,
-      usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
-    });
-    this.sideIndexBuffer = device.createBuffer({
-      label: "Lateral water strip triangle indices",
-      size: sideMesh.indices.byteLength,
-      usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
-    });
-    device.queue.writeBuffer(this.sideVertexBuffer, 0, sideMesh.vertices);
-    device.queue.writeBuffer(this.sideIndexBuffer, 0, sideMesh.indices);
-    this.sideIndexCount = sideMesh.indices.length;
 
     const riderMesh = createRiderMesh();
     this.riderVertexBuffer = device.createBuffer({
@@ -606,7 +542,7 @@ export class OceanRenderer {
     uniform.set([-0.42, 0.82, 0.38, 0], 20);
     uniform.set([time, debugMode(config.debugView), config.tileSize, config.patchDepth], 24);
     uniform.set(
-      [cameraPosition.x, 0, cameraPosition.z, config.patchWidth * 1.5],
+      [cameraPosition.x, 0, cameraPosition.z, config.patchWidth / 2],
       28,
     );
     uniform.set(
@@ -646,9 +582,6 @@ export class OceanRenderer {
     renderPass.setVertexBuffer(0, this.vertexBuffer);
     renderPass.setIndexBuffer(this.indexBuffer, "uint32");
     renderPass.drawIndexed(this.indexCount);
-    renderPass.setVertexBuffer(0, this.sideVertexBuffer);
-    renderPass.setIndexBuffer(this.sideIndexBuffer, "uint32");
-    renderPass.drawIndexed(this.sideIndexCount);
     renderPass.end();
 
     const riderPass = encoder.beginRenderPass({
@@ -674,8 +607,6 @@ export class OceanRenderer {
     this.riderUniformBuffer.destroy();
     this.vertexBuffer.destroy();
     this.indexBuffer.destroy();
-    this.sideVertexBuffer.destroy();
-    this.sideIndexBuffer.destroy();
     this.riderVertexBuffer.destroy();
     this.riderIndexBuffer.destroy();
     this.depthTexture?.destroy();

@@ -28,8 +28,8 @@ export interface OceanConfig {
 export const DEFAULT_CONFIG: OceanConfig = {
   resolution: 512,
   tileSize: 40,
-  patchWidth: 40,
-  patchDepth: 40,
+  patchWidth: 80,
+  patchDepth: 80,
   seed: DEFAULT_SPECTRUM_SEED,
   significantHeight: 2.0,
   peakPeriod: 4,

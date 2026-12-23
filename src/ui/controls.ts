@@ -184,7 +184,7 @@ export function setStallMessage(visible: boolean, showRestartHint = false): void
 
 export function setDomainReadout(config: OceanConfig): void {
   requireElement<HTMLElement>("hud-readout").textContent =
-    `${config.patchWidth * 3} m × ${config.patchDepth} m view · ${config.resolution}² FFT`;
+    `${config.patchWidth} m × ${config.patchDepth} m view · ${config.resolution}² FFT`;
 }
 
 export function setRiderSampleReadout(

@@ -57,24 +57,12 @@
 
       <aside id="mesh-layout" class="mesh-layout" aria-label="Top-down mesh layout">
         <strong>Mesh layout · top-down</strong>
-        <svg viewBox="0 0 360 112" aria-hidden="true">
-          <g class="mesh-layout-side">
-            <rect x="4" y="4" width="112" height="104" rx="4" />
-            <text x="60" y="49">LEFT SIDE</text>
-            <text x="60" y="68">40 × 40 m</text>
-            <text x="60" y="88">80 × 320</text>
-          </g>
+        <svg viewBox="0 0 120 112" aria-hidden="true">
           <g class="mesh-layout-center">
-            <rect x="124" y="4" width="112" height="104" rx="4" />
-            <text x="180" y="49">CENTER</text>
-            <text x="180" y="68">40 × 40 m</text>
-            <text x="180" y="88">320 × 320</text>
-          </g>
-          <g class="mesh-layout-side">
-            <rect x="244" y="4" width="112" height="104" rx="4" />
-            <text x="300" y="49">RIGHT SIDE</text>
-            <text x="300" y="68">40 × 40 m</text>
-            <text x="300" y="88">80 × 320</text>
+            <rect x="4" y="4" width="112" height="104" rx="4" />
+            <text x="60" y="49">OCEAN</text>
+            <text x="60" y="68">80 × 80 m</text>
+            <text x="60" y="88">640 × 640</text>
           </g>
         </svg>
       </aside>
@@ -291,13 +279,13 @@
             </label>
             <label class="check-control" for="mesh-outlines">
               <input id="mesh-outlines" type="checkbox" checked />
-              <span>Show 40 m mesh outlines</span>
+              <span>Show 80 m mesh outline</span>
             </label>
           </section>
 
           <footer class="hud-foot">
             <span class="live-dot"></span>
-            <span id="hud-readout">120 m × 40 m view</span>
+            <span id="hud-readout">80 m × 80 m view</span>
             <span id="sim-time">0.0 s</span>
           </footer>
         </div>
@@ -306,7 +294,7 @@
       <div class="view-caption">
         <span>A/D OR ←/→ STEER · SPACE PUMP</span>
         <i></i>
-        <span>120 × 40 M OCEAN</span>
+        <span>80 × 80 M OCEAN</span>
       </div>
     </main>
     <script type="module" src="/src/main.ts"></script>

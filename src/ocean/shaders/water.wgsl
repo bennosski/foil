@@ -62,7 +62,7 @@ fn vertexMain(input: VertexInput) -> VertexOutput {
   output.slopeMagnitude = length(vec2<f32>(slopeX, slopeZ));
   output.jacobian = jacobian;
   output.localXZ = input.position.xz;
-  let farBlend = smoothstep(-40.0, -36.5, input.position.z);
+  let farBlend = smoothstep(-frame.params.w, -frame.params.w + 3.5, input.position.z);
   let nearBlend = smoothstep(0.0, 3.0, -input.position.z);
   let sideBlend =
     1.0 - smoothstep(frame.cameraOffset.w - 1.5, frame.cameraOffset.w, abs(input.position.x));
@@ -128,20 +128,12 @@ fn fragmentMain(input: VertexOutput, @builtin(front_facing) frontFacing: bool) -
   color = mix(vec3<f32>(0.56, 0.72, 0.77), color, input.edgeBlend);
 
   if (frame.headingXZ.w > 0.5) {
-    let outerHalfWidth = frame.cameraOffset.w;
-    let centerHalfWidth = outerHalfWidth / 3.0;
-    let xEdgeDistance = min(
-      abs(abs(input.localXZ.x) - centerHalfWidth),
-      abs(abs(input.localXZ.x) - outerHalfWidth),
-    );
+    let xEdgeDistance = abs(abs(input.localXZ.x) - frame.cameraOffset.w);
     let zEdgeDistance = min(abs(input.localXZ.y), abs(input.localXZ.y + frame.params.w));
     let edgeDistance = min(xEdgeDistance, zEdgeDistance);
     let pixelWidth = max(fwidth(input.localXZ.x), fwidth(input.localXZ.y));
     let outline = 1.0 - smoothstep(pixelWidth * 0.75, pixelWidth * 1.8, edgeDistance);
-    let centerColor = vec3<f32>(0.08, 0.96, 1.0);
-    let sideColor = vec3<f32>(1.0, 0.43, 0.08);
-    let outlineColor = select(sideColor, centerColor, abs(input.localXZ.x) <= centerHalfWidth);
-    color = mix(color, outlineColor, outline * 0.95);
+    color = mix(color, vec3<f32>(0.08, 0.96, 1.0), outline * 0.95);
   }
 
   return vec4<f32>(color, 1.0);
