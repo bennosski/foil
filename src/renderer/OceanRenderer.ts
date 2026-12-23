@@ -75,9 +75,12 @@ function appendCapsule(
   radius: number,
   straightHeight: number,
   color: readonly [number, number, number],
+  rotationZ = 0,
 ): void {
-  const segments = 10;
+  const segments = 14;
   const halfStraight = straightHeight / 2;
+  const cosRotation = Math.cos(rotationZ);
+  const sinRotation = Math.sin(rotationZ);
   const rings: readonly (readonly [number, number])[] = [
     [-halfStraight - radius, 0],
     [-halfStraight - radius * 0.7, radius * 0.7],
@@ -90,9 +93,10 @@ function appendCapsule(
   for (const [height, ringRadius] of rings) {
     for (let segment = 0; segment < segments; segment += 1) {
       const angle = (2 * Math.PI * segment) / segments;
+      const localX = Math.cos(angle) * ringRadius;
       vertices.push(
-        center[0] + Math.cos(angle) * ringRadius,
-        center[1] + height,
+        center[0] + localX * cosRotation - height * sinRotation,
+        center[1] + localX * sinRotation + height * cosRotation,
         center[2] + Math.sin(angle) * ringRadius,
         ...color,
       );
@@ -173,6 +177,64 @@ function appendFoilWing(
   appendPlanformPrism(vertices, indices, outline, centerY, thickness, color);
 }
 
+function appendTorso(
+  vertices: number[],
+  indices: number[],
+  color: readonly [number, number, number],
+): void {
+  const profile: readonly (readonly [number, number, number, number])[] = [
+    [0.64, 0, 0.085, 0.11],
+    [0.67, 0, 0.11, 0.14],
+    [0.73, 0.005, 0.13, 0.155],
+    [0.78, 0.01, 0.12, 0.14],
+    [0.83, 0.012, 0.095, 0.12],
+    [0.9, 0.015, 0.102, 0.125],
+    [0.98, 0.018, 0.122, 0.15],
+    [1.06, 0.02, 0.145, 0.16],
+    [1.12, 0.022, 0.15, 0.145],
+    [1.17, 0.025, 0.105, 0.11],
+    [1.19, 0.025, 0.075, 0.08],
+  ];
+  const segments = 16;
+  const start = vertices.length / RIDER_FLOATS_PER_VERTEX;
+
+  for (const [y, centerX, radiusX, radiusZ] of profile) {
+    for (let segment = 0; segment < segments; segment += 1) {
+      const angle = (2 * Math.PI * segment) / segments;
+      vertices.push(
+        centerX + Math.cos(angle) * radiusX,
+        y,
+        Math.sin(angle) * radiusZ,
+        ...color,
+      );
+    }
+  }
+
+  for (let ring = 0; ring < profile.length - 1; ring += 1) {
+    for (let segment = 0; segment < segments; segment += 1) {
+      const next = (segment + 1) % segments;
+      const a = start + ring * segments + segment;
+      const b = start + ring * segments + next;
+      const c = start + (ring + 1) * segments + segment;
+      const d = start + (ring + 1) * segments + next;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+
+  const firstRing = profile[0];
+  const lastRing = profile[profile.length - 1];
+  const bottomCenter = vertices.length / RIDER_FLOATS_PER_VERTEX;
+  vertices.push(firstRing[1], firstRing[0], 0, ...color);
+  const topCenter = vertices.length / RIDER_FLOATS_PER_VERTEX;
+  vertices.push(lastRing[1], lastRing[0], 0, ...color);
+  const lastRingStart = start + (profile.length - 1) * segments;
+  for (let segment = 0; segment < segments; segment += 1) {
+    const next = (segment + 1) % segments;
+    indices.push(bottomCenter, start + next, start + segment);
+    indices.push(topCenter, lastRingStart + segment, lastRingStart + next);
+  }
+}
+
 function createRiderMesh(): RiderMesh {
   const vertices: number[] = [];
   const indices: number[] = [];
@@ -205,12 +267,11 @@ function createRiderMesh(): RiderMesh {
   appendBox(vertices, indices, [0, 0.37, -0.23], [0.11, 0.28, 0.12], wetsuit, [0.45, 0, 0]);
   appendBox(vertices, indices, [0, 0.57, 0.12], [0.14, 0.28, 0.14], wetsuit, [-0.3, 0, 0]);
   appendBox(vertices, indices, [0, 0.57, -0.12], [0.14, 0.28, 0.14], wetsuit, [0.3, 0, 0]);
-  appendBox(vertices, indices, [0, 0.72, 0], [0.23, 0.17, 0.31], wetsuit);
-  appendBox(vertices, indices, [0.02, 0.97, 0], [0.25, 0.42, 0.34], wetsuit, [0, 0, -0.1]);
-  appendBox(vertices, indices, [0.14, 1.07, 0.06], [0.25, 0.1, 0.11], wetsuit, [0, 0, -0.18]);
-  appendBox(vertices, indices, [-0.14, 1.07, 0.06], [0.25, 0.1, 0.11], wetsuit, [0, 0, 0.18]);
-  appendBox(vertices, indices, [0.3, 1.01, 0.08], [0.19, 0.09, 0.09], wetsuit);
-  appendBox(vertices, indices, [-0.3, 1.01, 0.08], [0.19, 0.09, 0.09], wetsuit);
+  appendTorso(vertices, indices, wetsuit);
+  for (const side of [-1, 1]) {
+    appendCapsule(vertices, indices, [side * 0.17, 1.075, 0.1], 0.052, 0.12, wetsuit, -side * 1.65);
+    appendCapsule(vertices, indices, [side * 0.28, 1.055, 0.1], 0.044, 0.1, wetsuit, -side * 1.72);
+  }
   appendCapsule(vertices, indices, [0.04, 1.3, 0], 0.085, 0.09, [0.015, 0.02, 0.026]);
 
   return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) };
