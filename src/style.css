@@ -83,6 +83,40 @@ select {
   display: none;
 }
 
+.pump-button {
+  display: none;
+}
+
+.touch-instructions {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .keyboard-instructions {
+    display: none;
+  }
+
+  .touch-instructions {
+    display: inline;
+  }
+
+  .pump-button:not([hidden]) {
+    position: absolute;
+    z-index: 3;
+    bottom: 24px;
+    left: 50%;
+    display: block;
+    width: 79.2px;
+    height: 79.2px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    touch-action: none;
+    transform: translateX(-50%);
+  }
+}
+
 .stall-message {
   position: absolute;
   z-index: 20;
@@ -641,5 +675,20 @@ input:focus-visible {
   .view-caption {
     bottom: 15px;
     left: 16px;
+  }
+}
+
+@media (pointer: coarse) and (max-width: 620px) {
+  .view-caption {
+    max-width: max(75px, calc(50vw - 64px));
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    font-size: 8px;
+    letter-spacing: 0.04em;
+  }
+
+  .view-caption i {
+    display: none;
   }
 }

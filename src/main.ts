@@ -94,6 +94,7 @@ let cameraHeightInitialized = false;
 let probeModes: PreparedSwellModes = { modes: [], amplitudeScale: 1 };
 let riderVisualSample: SwellSample = { eta: 0, dEtaDx: 0, dEtaDz: 0 };
 const steeringKeys = new Set<string>();
+const steeringTouches = new Map<number, number>();
 const LEFT_STEERING_KEYS = new Set(["KeyA", "ArrowLeft"]);
 const RIGHT_STEERING_KEYS = new Set(["KeyD", "ArrowRight"]);
 let playing = true;
@@ -124,8 +125,19 @@ function isInteractiveTarget(target: EventTarget | null): boolean {
 }
 
 function bindRiderControls(): void {
+  const touchInput = window.matchMedia("(pointer: coarse)");
+  const pumpButton = document.querySelector("#pump-button");
+  if (!(pumpButton instanceof HTMLButtonElement)) throw new Error("Missing pump button.");
+
+  const pump = (): void => {
+    if (riderSpeed < PUMP_MAX_SPEED) {
+      riderSpeed = Math.min(riderSpeed + PUMP_DELTA_V, PUMP_MAX_SPEED);
+      rideStats.topSpeed = Math.max(rideStats.topSpeed, riderSpeed);
+    }
+  };
+
   window.addEventListener("keydown", (event) => {
-    if (event.target instanceof HTMLElement && event.target.closest(".ride-stats summary")) return;
+    if (event.target instanceof HTMLElement && event.target.closest(".ride-stats summary, #pump-button")) return;
     if (stalled) {
       event.preventDefault();
       if (!event.repeat) restartSimulation();
@@ -140,14 +152,63 @@ function bindRiderControls(): void {
     }
     if (event.code === "Space") {
       event.preventDefault();
-      if (riderSpeed < PUMP_MAX_SPEED) {
-        riderSpeed = Math.min(riderSpeed + PUMP_DELTA_V, PUMP_MAX_SPEED);
-        rideStats.topSpeed = Math.max(rideStats.topSpeed, riderSpeed);
-      }
+      pump();
     }
   });
   window.addEventListener("keyup", (event) => steeringKeys.delete(event.code));
-  window.addEventListener("blur", () => steeringKeys.clear());
+  window.addEventListener("blur", () => {
+    steeringKeys.clear();
+    steeringTouches.clear();
+  });
+
+  const updateTouchDirection = (event: PointerEvent): void => {
+    const bounds = canvas.getBoundingClientRect();
+    steeringTouches.set(event.pointerId, event.clientX < bounds.left + bounds.width / 2 ? -1 : 1);
+  };
+  canvas.addEventListener("pointerdown", (event) => {
+    if (!touchInput.matches || event.pointerType !== "touch") return;
+    if (stalled) {
+      restartSimulation();
+      return;
+    }
+    updateTouchDirection(event);
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (steeringTouches.has(event.pointerId)) updateTouchDirection(event);
+  });
+  const endTouch = (event: PointerEvent): void => {
+    steeringTouches.delete(event.pointerId);
+  };
+  canvas.addEventListener("pointerup", endTouch);
+  canvas.addEventListener("pointercancel", endTouch);
+  canvas.addEventListener("lostpointercapture", endTouch);
+  touchInput.addEventListener("change", () => steeringTouches.clear());
+  const activatePump = (): void => {
+    if (stalled) restartSimulation();
+    else pump();
+  };
+  const pumpPointers = new Set<number>();
+  pumpButton.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    pumpPointers.add(event.pointerId);
+    pumpButton.setPointerCapture(event.pointerId);
+  });
+  pumpButton.addEventListener("pointerup", (event) => {
+    if (!pumpPointers.delete(event.pointerId)) return;
+    const bounds = pumpButton.getBoundingClientRect();
+    if (
+      event.clientX >= bounds.left &&
+      event.clientX <= bounds.right &&
+      event.clientY >= bounds.top &&
+      event.clientY <= bounds.bottom
+    ) activatePump();
+  });
+  pumpButton.addEventListener("pointercancel", (event) => pumpPointers.delete(event.pointerId));
+  pumpButton.addEventListener("lostpointercapture", (event) => pumpPointers.delete(event.pointerId));
+  pumpButton.addEventListener("click", (event) => {
+    if (event.detail === 0) activatePump();
+  });
 }
 
 function restartSimulation(): boolean {
@@ -159,6 +220,7 @@ function restartSimulation(): boolean {
   stalled = false;
   setStallMessage(false);
   steeringKeys.clear();
+  steeringTouches.clear();
   headingRadians = INITIAL_CROSS_SWELL_ANGLE;
   riderRoll = 0;
   const initialHeading = waveTravelHeadingRadians + headingRadians;
@@ -199,9 +261,15 @@ function restartSimulation(): boolean {
 }
 
 function steeringDirection(): number {
+  let touchLeft = false;
+  let touchRight = false;
+  for (const direction of steeringTouches.values()) {
+    if (direction < 0) touchLeft = true;
+    else touchRight = true;
+  }
   return (
-    Number(steeringKeys.has("KeyD") || steeringKeys.has("ArrowRight")) -
-    Number(steeringKeys.has("KeyA") || steeringKeys.has("ArrowLeft"))
+    Number(touchRight || steeringKeys.has("KeyD") || steeringKeys.has("ArrowRight")) -
+    Number(touchLeft || steeringKeys.has("KeyA") || steeringKeys.has("ArrowLeft"))
   );
 }
 
@@ -409,6 +477,7 @@ function renderFrame(timestamp: number): void {
     advanceRider(PHYSICS_STEP, stepTime);
     if (riderSpeed < STALL_SPEED_METERS_PER_SECOND) {
       stalled = true;
+      steeringTouches.clear();
       stallStartedAt = performance.now();
       physicsAccumulator = 0;
       computeDirty = true;

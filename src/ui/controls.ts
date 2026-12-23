@@ -346,6 +346,7 @@ export function setFoilTelemetry(
     `${(speedometerValue / 20) * 100}%`;
   const riderSpeedometer = requireElement<HTMLElement>("rider-speedometer");
   riderSpeedometer.hidden = false;
+  requireElement<HTMLButtonElement>("pump-button").hidden = false;
   riderSpeedometer.setAttribute(
     "aria-valuenow",
     Math.min(knots, RIDER_SPEEDOMETER_MAX_KNOTS).toFixed(knots < 1 ? 2 : 1),
