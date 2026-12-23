@@ -2,7 +2,7 @@ import type { OceanConfig } from "./config";
 
 const GRAVITY = 9.81;
 const TWO_PI = 2 * Math.PI;
-const MAX_WAVE_FREQUENCY_HZ = 2;
+const MAX_WAVE_FREQUENCY_HZ = 2.0;
 const DIRECTION_SAMPLES = 2048;
 const MAX_DOMINANT_MODES = 64;
 

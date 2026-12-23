@@ -1,7 +1,7 @@
 export type DebugView = "shaded" | "normals" | "heatmap";
 export type ProbeNormalization = "preserveSwellOnly" | "rescaleEnergy";
 
-export const DEFAULT_SPECTRUM_SEED = 0x5eed1234;
+export const DEFAULT_SPECTRUM_SEED = 0x5eed1232;
 
 export interface OceanConfig {
   resolution: 256 | 512;
@@ -31,7 +31,7 @@ export const DEFAULT_CONFIG: OceanConfig = {
   patchDepth: 80,
   seed: DEFAULT_SPECTRUM_SEED,
   significantHeight: 2.0,
-  peakPeriod: 4,
+  peakPeriod: 4.5,
   gamma: 3,
   spreadDeg: 24,
   horizontalDisplacementFactor: 0,
