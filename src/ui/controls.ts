@@ -337,13 +337,6 @@ export function setFoilTelemetry(
 ): void {
   const knots = speed * 1.943844;
   const knotsText = knots < 1 ? knots.toFixed(2) : knots.toFixed(1);
-  const speedometer = requireElement<HTMLElement>("speedometer");
-  const speedometerValue = Math.min(Math.max(knots, 0), 20);
-  speedometer.setAttribute("aria-valuenow", speedometerValue.toFixed(2));
-  speedometer.setAttribute("aria-valuetext", `${knotsText} knots`);
-  requireElement<HTMLElement>("speedometer-knots").textContent = `${knotsText} kt`;
-  requireElement<HTMLElement>("speedometer-fill").style.width =
-    `${(speedometerValue / 20) * 100}%`;
   const riderSpeedometer = requireElement<HTMLElement>("rider-speedometer");
   riderSpeedometer.hidden = false;
   requireElement<HTMLButtonElement>("pump-button").hidden = false;

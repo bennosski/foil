@@ -48,6 +48,15 @@ export const DEFAULT_FOIL_PHYSICS: FoilPhysicsConfig = {
 };
 
 export const GRAVITY = 9.81;
+const MAX_YAW_RATE = 1.5;
+
+export function calculateYawRate(roll: number, speed: number): number {
+  if (!Number.isFinite(roll) || Math.abs(roll) >= Math.PI / 2 || !Number.isFinite(speed) || speed <= 0) {
+    throw new RangeError("Roll must be finite and below 90 degrees; speed must be finite and positive.");
+  }
+  const rate = (GRAVITY * Math.tan(roll)) / speed;
+  return Math.max(-MAX_YAW_RATE, Math.min(MAX_YAW_RATE, rate));
+}
 
 export function computeAirDragForce(params: {
   riderVel: Vector3;

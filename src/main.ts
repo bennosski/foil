@@ -11,6 +11,7 @@ import {
 import { FoilSpray } from "./renderer/foilSpray";
 import {
   calculateFoilTelemetry,
+  calculateYawRate,
   DEFAULT_FOIL_PHYSICS,
   GRAVITY,
   stepFoilSpeed,
@@ -65,9 +66,8 @@ const headingXZ = {
 const STALL_SPEED_METERS_PER_SECOND = 1 / 1.943844;
 const STALL_RESTART_DELAY_MS = 1000;
 const riderVisualPosition = { x: 0, z: 0 };
-const STEERING_RATE = Math.PI / 4;
 const ROLL_RATE = Math.PI / 4;
-const MAX_ROLL = (25 * Math.PI) / 180;
+const MAX_ROLL = (35 * Math.PI) / 180;
 const PUMP_DELTA_V = 0.5;
 const PUMP_MAX_SPEED = 12 / 1.943844;
 const PHYSICS_STEP = 1 / 60;
@@ -274,9 +274,8 @@ function steeringDirection(): number {
 }
 
 function updateHeading(delta: number): void {
-  const steering = steeringDirection();
-  if (steering === 0) return;
-  headingRadians += steering * STEERING_RATE * delta;
+  const yawRate = calculateYawRate(riderRoll, Math.max(riderSpeed, STALL_SPEED_METERS_PER_SECOND));
+  headingRadians += yawRate * delta;
   headingRadians = Math.atan2(Math.sin(headingRadians), Math.cos(headingRadians));
   const absoluteHeading = waveTravelHeadingRadians + headingRadians;
   headingXZ.x = Math.sin(absoluteHeading);
@@ -319,8 +318,8 @@ function getCameraViewProjection(bounds: DOMRect): Float32Array | null {
 }
 
 function advanceRider(delta: number, time: number): void {
-  updateHeading(delta);
   updateRiderRoll(delta);
+  updateHeading(delta);
   updateRiderVisualPosition(time);
   const slope =
     riderVisualSample.dEtaDx * headingXZ.x + riderVisualSample.dEtaDz * headingXZ.z;
