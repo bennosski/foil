@@ -7,7 +7,8 @@ import { cameraMatrix, type CameraHeading, type CameraPosition } from "./math";
 const GRID_SEGMENTS_X = 640;
 const GRID_SEGMENTS_Z = 640;
 const FLOATS_PER_VERTEX = 3;
-const RIDER_FLOATS_PER_VERTEX = 6;
+const RIDER_FLOATS_PER_VERTEX = 7;
+const SUN_DIRECTION = [-0.42, 0.82, 0.38, 0] as const;
 
 interface RiderMesh {
   vertices: Float32Array;
@@ -21,6 +22,7 @@ function appendBox(
   size: readonly [number, number, number],
   color: readonly [number, number, number],
   rotation: readonly [number, number, number] = [0, 0, 0],
+  lit = false,
 ): void {
   const [cx, cy, cz] = center;
   const [hx, hy, hz] = size.map((dimension) => dimension / 2);
@@ -55,6 +57,7 @@ function appendBox(
       cy + yawedX * sinZ + rotatedY * cosZ,
       cz + yawedZ,
       ...color,
+      Number(lit),
     );
   }
   const boxIndices = [
@@ -104,6 +107,7 @@ function appendCapsule(
         center[1] + localX * sinRotation + height * cosRotation,
         center[2] - rotatedX * sinYaw + localZ * cosYaw,
         ...color,
+        1,
       );
     }
   }
@@ -133,10 +137,10 @@ function appendPlanformPrism(
   const centerX = outline.reduce((sum, point) => sum + point[0], 0) / outline.length;
   const centerZ = outline.reduce((sum, point) => sum + point[1], 0) / outline.length;
 
-  vertices.push(centerX, topY, centerZ, ...color);
-  vertices.push(centerX, bottomY, centerZ, ...color);
-  for (const [x, z] of outline) vertices.push(x, topY, z, ...color);
-  for (const [x, z] of outline) vertices.push(x, bottomY, z, ...color);
+  vertices.push(centerX, topY, centerZ, ...color, 0);
+  vertices.push(centerX, bottomY, centerZ, ...color, 0);
+  for (const [x, z] of outline) vertices.push(x, topY, z, ...color, 0);
+  for (const [x, z] of outline) vertices.push(x, bottomY, z, ...color, 0);
 
   const topStart = start + 2;
   const bottomStart = topStart + outline.length;
@@ -211,6 +215,7 @@ function appendTorso(
         y,
         Math.sin(angle) * radiusZ,
         ...color,
+        1,
       );
     }
   }
@@ -229,9 +234,9 @@ function appendTorso(
   const firstRing = profile[0];
   const lastRing = profile[profile.length - 1];
   const bottomCenter = vertices.length / RIDER_FLOATS_PER_VERTEX;
-  vertices.push(firstRing[1], firstRing[0], 0, ...color);
+  vertices.push(firstRing[1], firstRing[0], 0, ...color, 1);
   const topCenter = vertices.length / RIDER_FLOATS_PER_VERTEX;
-  vertices.push(lastRing[1], lastRing[0], 0, ...color);
+  vertices.push(lastRing[1], lastRing[0], 0, ...color, 1);
   const lastRingStart = start + (profile.length - 1) * segments;
   for (let segment = 0; segment < segments; segment += 1) {
     const next = (segment + 1) % segments;
@@ -284,10 +289,10 @@ function createRiderMesh(): RiderMesh {
 
   appendCapsule(vertices, indices, [0, 0.18, 0.31], 0.055, 0.12, boots, Math.PI / 2);
   appendCapsule(vertices, indices, [0, 0.18, -0.31], 0.055, 0.12, boots, Math.PI / 2);
-  appendBox(vertices, indices, [0.025, 0.37, 0.23], [0.11, 0.28, 0.12], wetsuit, [-0.45, 0, -0.2]);
-  appendBox(vertices, indices, [0.025, 0.37, -0.23], [0.11, 0.28, 0.12], wetsuit, [0.45, 0, -0.2]);
-  appendBox(vertices, indices, [0.015, 0.57, 0.12], [0.14, 0.28, 0.14], wetsuit, [-0.3, 0, 0.3]);
-  appendBox(vertices, indices, [0.015, 0.57, -0.12], [0.14, 0.28, 0.14], wetsuit, [0.3, 0, 0.3]);
+  appendBox(vertices, indices, [0.025, 0.37, 0.23], [0.11, 0.28, 0.12], wetsuit, [-0.45, 0, -0.2], true);
+  appendBox(vertices, indices, [0.025, 0.37, -0.23], [0.11, 0.28, 0.12], wetsuit, [0.45, 0, -0.2], true);
+  appendBox(vertices, indices, [0.015, 0.57, 0.12], [0.14, 0.28, 0.14], wetsuit, [-0.3, 0, 0.3], true);
+  appendBox(vertices, indices, [0.015, 0.57, -0.12], [0.14, 0.28, 0.14], wetsuit, [0.3, 0, 0.3], true);
   for (const side of [-1, 1]) {
     appendCapsule(vertices, indices, [0, 0.25, side * 0.29], 0.045, 0.09, wetsuit);
   }
@@ -348,7 +353,7 @@ export class OceanRenderer {
   private readonly uniformBuffer: GPUBuffer;
   private readonly uniformData = new Float32Array(36);
   private readonly riderUniformBuffer: GPUBuffer;
-  private readonly riderUniformData = new Float32Array(28);
+  private readonly riderUniformData = new Float32Array(36);
   private readonly vertexBuffer: GPUBuffer;
   private readonly indexBuffer: GPUBuffer;
   private readonly riderVertexBuffer: GPUBuffer;
@@ -382,7 +387,7 @@ export class OceanRenderer {
     });
     this.riderUniformBuffer = device.createBuffer({
       label: "Rider marker uniforms",
-      size: 112,
+      size: 144,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
@@ -503,6 +508,7 @@ export class OceanRenderer {
             attributes: [
               { shaderLocation: 0, offset: 0, format: "float32x3" },
               { shaderLocation: 1, offset: 12, format: "float32x3" },
+              { shaderLocation: 2, offset: 24, format: "float32" },
             ],
           },
         ],
@@ -563,7 +569,7 @@ export class OceanRenderer {
     const uniform = this.uniformData;
     uniform.set(camera.viewProjection, 0);
     uniform.set([camera.position[0], camera.position[1], camera.position[2], 1], 16);
-    uniform.set([-0.42, 0.82, 0.38, 0], 20);
+    uniform.set(SUN_DIRECTION, 20);
     uniform.set([time, debugMode(config.debugView), config.tileSize, config.patchDepth], 24);
     uniform.set(
       [cameraPosition.x, 0, cameraPosition.z, config.patchWidth / 2],
@@ -581,6 +587,8 @@ export class OceanRenderer {
     );
     this.riderUniformData.set([headingXZ.x, riderRoll, headingXZ.z, 0], 20);
     this.riderUniformData.set([riderSlopeX, 0, riderSlopeZ, 0], 24);
+    this.riderUniformData.set([...camera.position, 1], 28);
+    this.riderUniformData.set(SUN_DIRECTION, 32);
     this.device.queue.writeBuffer(this.riderUniformBuffer, 0, this.riderUniformData);
 
     const colorView = this.canvasContext.getCurrentTexture().createView();
