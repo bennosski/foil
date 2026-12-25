@@ -61,7 +61,7 @@ fn vertexMain(input: VertexInput) -> VertexOutput {
   output.slopeMagnitude = length(vec2<f32>(slopeX, slopeZ));
   output.jacobian = jacobian;
   let farBlend = smoothstep(-frame.params.w, -frame.params.w + 3.5, input.position.z);
-  let nearBlend = smoothstep(0.0, 3.0, -input.position.z);
+  let nearBlend = smoothstep(0.0, 1.0, -input.position.z);
   let sideBlend =
     1.0 - smoothstep(frame.cameraOffset.w - 1.5, frame.cameraOffset.w, abs(input.position.x));
   output.edgeBlend = farBlend * nearBlend * sideBlend;
