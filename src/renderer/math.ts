@@ -1,3 +1,5 @@
+import type { CameraView } from "../ocean/config";
+
 export type Vec3 = readonly [number, number, number];
 
 export interface CameraPosition {
@@ -13,6 +15,10 @@ export interface CameraHeading {
 export interface ScreenPoint {
   x: number;
   y: number;
+}
+
+export function cameraFieldOfView(view: CameraView): number {
+  return view === "first-person" ? 100 : 58;
 }
 
 function subtract(a: Vec3, b: Vec3): [number, number, number] {
@@ -85,6 +91,7 @@ export function cameraMatrix(
   pitchDeg: number,
   cameraPosition: CameraPosition,
   headingXZ: CameraHeading,
+  fovDeg = 58,
 ): { viewProjection: Float32Array; position: Vec3 } {
   const position: Vec3 = [cameraPosition.x, height, cameraPosition.z];
   const lookDistance = 15;
@@ -95,8 +102,30 @@ export function cameraMatrix(
     cameraPosition.z + headingXZ.z * lookDistance,
   ];
   const view = lookAt(position, target, [0, 1, 0]);
-  const projection = perspective((58 * Math.PI) / 180, aspect, 0.1, 150);
+  const projection = perspective((fovDeg * Math.PI) / 180, aspect, 0.1, 150);
   return { viewProjection: multiplyMat4(projection, view), position };
+}
+
+export function riderHeadPosition(
+  riderPosition: CameraPosition,
+  surfaceHeight: number,
+  slopeX: number,
+  slopeZ: number,
+  heading: CameraHeading,
+  roll: number,
+): Vec3 {
+  const slope = slopeX * heading.x + slopeZ * heading.z;
+  const normal = normalize([-heading.x * slope, 1, -heading.z * slope]);
+  const right: Vec3 = [-heading.z, 0, heading.x];
+  const cos = Math.cos(roll);
+  const sin = Math.sin(roll);
+  const rightScale = 0.04 * cos + 1.3 * sin;
+  const normalScale = 1.3 * cos - 0.04 * sin;
+  return [
+    riderPosition.x + right[0] * rightScale + normal[0] * normalScale,
+    surfaceHeight + normal[1] * normalScale,
+    riderPosition.z + right[2] * rightScale + normal[2] * normalScale,
+  ];
 }
 
 export function projectPointToScreen(

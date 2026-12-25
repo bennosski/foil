@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calculateYawRate, GRAVITY } from "./foilPhysics.ts";
+import { calculateRollRate, calculateYawRate, GRAVITY } from "./foilPhysics.ts";
+
+test("roll rate scales with aspect ratio relative to 45 degrees per second at AR 10", () => {
+  const baseline = Math.PI / 4;
+  assert.equal(calculateRollRate(10), baseline);
+  assert.equal(calculateRollRate(4), baseline * Math.pow(10 / 4, 1.5));
+  assert.equal(calculateRollRate(20), baseline * Math.pow(10 / 20, 1.5));
+  for (const aspectRatio of [0, -1, Infinity, NaN]) {
+    assert.throws(() => calculateRollRate(aspectRatio), RangeError);
+  }
+});
 
 test("yaw follows roll direction and is inversely proportional to speed", () => {
   const roll = Math.PI / 12;

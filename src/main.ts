@@ -11,6 +11,7 @@ import {
 import { FoilSpray } from "./renderer/foilSpray";
 import {
   calculateFoilTelemetry,
+  calculateRollRate,
   calculateYawRate,
   DEFAULT_FOIL_PHYSICS,
   GRAVITY,
@@ -31,7 +32,7 @@ import {
   setStatus,
   type RideStats,
 } from "./ui/controls";
-import { cameraMatrix } from "./renderer/math";
+import { cameraFieldOfView, cameraMatrix, riderHeadPosition } from "./renderer/math";
 
 function getCanvas(): HTMLCanvasElement {
   const element = document.querySelector("#ocean-canvas");
@@ -66,7 +67,6 @@ const headingXZ = {
 const STALL_SPEED_METERS_PER_SECOND = 1 / 1.943844;
 const STALL_RESTART_DELAY_MS = 1000;
 const riderVisualPosition = { x: 0, z: 0 };
-const ROLL_RATE = Math.PI / 4;
 const MAX_ROLL = (35 * Math.PI) / 180;
 const PUMP_DELTA_V = 0.5;
 const PUMP_MAX_SPEED = 12 / 1.943844;
@@ -285,7 +285,7 @@ function updateHeading(delta: number): void {
 function updateRiderRoll(delta: number): void {
   const direction = steeringDirection();
   const target = direction * MAX_ROLL;
-  const step = ROLL_RATE * delta;
+  const step = calculateRollRate(foilPhysics.aspectRatio) * delta;
   riderRoll += Math.max(-step, Math.min(step, target - riderRoll));
 }
 
@@ -303,16 +303,21 @@ function updateRiderVisualPosition(time: number): void {
   );
 }
 
-function getCameraViewProjection(bounds: DOMRect): Float32Array | null {
+function getCameraViewProjection(
+  bounds: DOMRect,
+  position: { x: number; z: number },
+  height: number,
+): Float32Array | null {
   if (bounds.width === 0 || bounds.height === 0) {
     return null;
   }
   const camera = cameraMatrix(
     bounds.width / bounds.height,
-    cameraHeight,
+    height,
     settings.pitchDeg,
-    cameraPosition,
+    position,
     headingXZ,
+    cameraFieldOfView(settings.cameraView),
   );
   return camera.viewProjection;
 }
@@ -399,6 +404,11 @@ function handleSettingsChanged(next: OceanConfig, resolutionChanged: boolean): v
   const activeCompute = compute;
   const activeRenderer = renderer;
   if (!activeDevice || !activeContext || !activeCompute || !activeRenderer) return;
+
+  if (stalled && previous.cameraView !== next.cameraView) {
+    window.cancelAnimationFrame(animationFrame);
+    animationFrame = window.requestAnimationFrame(renderFrame);
+  }
 
   if (resolutionChanged) {
     const token = ++rebuildToken;
@@ -513,8 +523,20 @@ function renderFrame(timestamp: number): void {
     cameraHeight = settings.cameraHeight;
     cameraHeightInitialized = true;
   }
+  const headPosition = riderHeadPosition(
+    riderVisualPosition,
+    riderVisualSample.eta,
+    riderVisualSample.dEtaDx,
+    riderVisualSample.dEtaDz,
+    headingXZ,
+    riderRoll,
+  );
+  const activeCameraPosition = settings.cameraView === "first-person"
+    ? { x: headPosition[0], z: headPosition[2] }
+    : cameraPosition;
+  const activeCameraHeight = settings.cameraView === "first-person" ? headPosition[1] : cameraHeight;
   const viewportBounds = canvas.getBoundingClientRect();
-  const viewProjection = getCameraViewProjection(viewportBounds);
+  const viewProjection = getCameraViewProjection(viewportBounds, activeCameraPosition, activeCameraHeight);
 
   resizeCanvas();
   const encoder = device.createCommandEncoder({ label: "Ocean frame" });
@@ -526,9 +548,9 @@ function renderFrame(timestamp: number): void {
     encoder,
     settings,
     simulationTime,
-    cameraPosition,
+    activeCameraPosition,
     headingXZ,
-    cameraHeight,
+    activeCameraHeight,
     riderVisualPosition,
     riderVisualSample.eta,
     riderVisualSample.dEtaDx,
@@ -554,7 +576,7 @@ function renderFrame(timestamp: number): void {
   if (stalled || timestamp - lastHudUpdate > 100) {
     setSimulationTime(simulationTime);
     setRideStats(rideStats);
-    setRiderSampleReadout(settings.probeModeCount, riderVisualSample, cameraHeight);
+    setRiderSampleReadout(settings.probeModeCount, riderVisualSample, activeCameraHeight);
     setFoilTelemetry(riderSpeed, (headingRadians * 180) / Math.PI, foilTelemetry);
     lastHudUpdate = timestamp;
   }

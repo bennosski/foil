@@ -1,5 +1,6 @@
 export type DebugView = "shaded" | "normals" | "heatmap";
 export type ProbeNormalization = "preserveSwellOnly" | "rescaleEnergy";
+export type CameraView = "first-person" | "third-person";
 
 export const DEFAULT_SPECTRUM_SEED = 0x5eed1232;
 
@@ -14,6 +15,7 @@ export interface OceanConfig {
   gamma: number;
   spreadDeg: number;
   horizontalDisplacementFactor: number;
+  cameraView: CameraView;
   cameraHeight: number;
   followSwellHeight: boolean;
   cameraHeightSmoothing: number;
@@ -35,6 +37,7 @@ export const DEFAULT_CONFIG: OceanConfig = {
   gamma: 3,
   spreadDeg: 24,
   horizontalDisplacementFactor: 0,
+  cameraView: "first-person",
   cameraHeight: 2.6,
   followSwellHeight: false,
   cameraHeightSmoothing: 0.25,

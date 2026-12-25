@@ -35,6 +35,8 @@ select {
 }
 
 .scene {
+  --speedometer-position: 50%;
+  --speedometer-scale: 1;
   position: relative;
   width: 100%;
   height: 100%;
@@ -43,6 +45,11 @@ select {
   background:
     radial-gradient(ellipse at 50% 25%, rgb(181 218 222 / 45%), transparent 58%),
     linear-gradient(180deg, #9bbdc5 0%, #557f91 48%, #102c3d 100%);
+}
+
+.scene[data-camera-view="first-person"] {
+  --speedometer-position: 75%;
+  --speedometer-scale: 1.15;
 }
 
 .start-screen {
@@ -121,7 +128,7 @@ select {
 .rider-speedometer {
   position: absolute;
   z-index: 2;
-  left: 50%;
+  left: var(--speedometer-position);
   bottom: 24px;
   display: grid;
   width: 79.2px;
@@ -133,7 +140,7 @@ select {
   box-shadow: 0 4px 18px rgb(2 15 24 / 25%);
   color: #effbf5;
   pointer-events: none;
-  transform: translateX(-50%);
+  transform: translateX(-50%) scale(var(--speedometer-scale));
 }
 
 .rider-speedometer[hidden] {
@@ -161,7 +168,7 @@ select {
     position: absolute;
     z-index: 3;
     bottom: 24px;
-    left: 50%;
+    left: var(--speedometer-position);
     display: block;
     width: 79.2px;
     height: 79.2px;
@@ -170,7 +177,7 @@ select {
     border-radius: 50%;
     background: transparent;
     touch-action: none;
-    transform: translateX(-50%);
+    transform: translateX(-50%) scale(var(--speedometer-scale));
   }
 }
 
@@ -415,6 +422,11 @@ select {
   margin: 10px 0 12px;
 }
 
+.control[hidden],
+.check-control[hidden] {
+  display: none;
+}
+
 .control:has(input:disabled) {
   opacity: 0.48;
 }
@@ -610,14 +622,19 @@ input:focus-visible {
   bottom: 24px;
   left: 30px;
   display: flex;
+  max-width: calc(50% - 80px);
   align-items: center;
   gap: 10px;
   color: rgb(242 251 248 / 72%);
   font-family: "DM Mono", monospace;
-  font-size: 9px;
+  font-size: 12px;
   letter-spacing: 0.12em;
   text-shadow: 0 1px 9px rgb(3 23 35 / 45%);
   pointer-events: none;
+}
+
+.view-caption span {
+  min-width: 0;
 }
 
 .view-caption i {
@@ -684,16 +701,11 @@ input:focus-visible {
   .view-caption {
     bottom: 15px;
     left: 16px;
-  }
-}
-
-@media (pointer: coarse) and (max-width: 620px) {
-  .view-caption {
     max-width: max(75px, calc(50vw - 64px));
     flex-direction: column;
     align-items: flex-start;
     gap: 4px;
-    font-size: 8px;
+    font-size: 10px;
     letter-spacing: 0.04em;
   }
 

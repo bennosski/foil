@@ -2,7 +2,7 @@ import waterShader from "../ocean/shaders/water.wgsl?raw";
 import type { OceanConfig } from "../ocean/config";
 import { OceanCompute } from "../ocean/gpuCompute";
 import riderShader from "./rider.wgsl?raw";
-import { cameraMatrix, type CameraHeading, type CameraPosition } from "./math";
+import { cameraFieldOfView, cameraMatrix, type CameraHeading, type CameraPosition } from "./math";
 
 const GRID_SEGMENTS_X = 640;
 const GRID_SEGMENTS_Z = 640;
@@ -13,6 +13,7 @@ const SUN_DIRECTION = [-0.42, 0.82, 0.38, 0] as const;
 interface RiderMesh {
   vertices: Float32Array;
   indices: Uint32Array;
+  boardIndexCount: number;
 }
 
 function appendBox(
@@ -130,6 +131,7 @@ function appendPlanformPrism(
   centerY: number,
   thickness: number,
   color: readonly [number, number, number],
+  material = 0,
 ): void {
   const start = vertices.length / RIDER_FLOATS_PER_VERTEX;
   const topY = centerY + thickness / 2;
@@ -137,10 +139,10 @@ function appendPlanformPrism(
   const centerX = outline.reduce((sum, point) => sum + point[0], 0) / outline.length;
   const centerZ = outline.reduce((sum, point) => sum + point[1], 0) / outline.length;
 
-  vertices.push(centerX, topY, centerZ, ...color, 0);
-  vertices.push(centerX, bottomY, centerZ, ...color, 0);
-  for (const [x, z] of outline) vertices.push(x, topY, z, ...color, 0);
-  for (const [x, z] of outline) vertices.push(x, bottomY, z, ...color, 0);
+  vertices.push(centerX, topY, centerZ, ...color, material);
+  vertices.push(centerX, bottomY, centerZ, ...color, material);
+  for (const [x, z] of outline) vertices.push(x, topY, z, ...color, material);
+  for (const [x, z] of outline) vertices.push(x, bottomY, z, ...color, material);
 
   const topStart = start + 2;
   const bottomStart = topStart + outline.length;
@@ -281,7 +283,8 @@ function createRiderMesh(): RiderMesh {
   const wetsuit: readonly [number, number, number] = [0.035, 0.043, 0.052];
   const boots: readonly [number, number, number] = [0.055, 0.064, 0.074];
 
-  appendPlanformPrism(vertices, indices, boardOutline, 0.08, 0.075, [0.78, 0.68, 0.25]);
+  appendPlanformPrism(vertices, indices, boardOutline, 0.08, 0.075, [0.78, 0.68, 0.25], 2);
+  const boardIndexCount = indices.length;
   appendBox(vertices, indices, [0, -0.27, -0.06], [0.06, 0.67, 0.075], [0.055, 0.12, 0.15]);
   appendBox(vertices, indices, [0, -0.58, -0.38], [0.06, 0.07, 0.72], [0.06, 0.11, 0.14]);
   appendFoilWing(vertices, indices, -0.64, -0.08, 1.1, 0.15, 0.035, 0.07, 0.045, [0.08, 0.19, 0.23]);
@@ -305,7 +308,7 @@ function createRiderMesh(): RiderMesh {
   appendCapsule(vertices, indices, [0.329, 0.978, -0.14], 0.044, 0.12, wetsuit, -1.25);
   appendCapsule(vertices, indices, [0.04, 1.3, 0], 0.085, 0.09, [0.015, 0.02, 0.026]);
 
-  return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) };
+  return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices), boardIndexCount };
 }
 
 function createMesh(config: OceanConfig): { vertices: Float32Array; indices: Uint32Array } {
@@ -360,6 +363,7 @@ export class OceanRenderer {
   private readonly riderIndexBuffer: GPUBuffer;
   private readonly indexCount: number;
   private readonly riderIndexCount: number;
+  private readonly boardIndexCount: number;
   private readonly pipeline: GPURenderPipeline;
   private readonly riderPipeline: GPURenderPipeline;
   private readonly bindGroup: GPUBindGroup;
@@ -420,6 +424,7 @@ export class OceanRenderer {
     device.queue.writeBuffer(this.riderVertexBuffer, 0, riderMesh.vertices);
     device.queue.writeBuffer(this.riderIndexBuffer, 0, riderMesh.indices);
     this.riderIndexCount = riderMesh.indices.length;
+    this.boardIndexCount = riderMesh.boardIndexCount;
 
     this.sampler = device.createSampler({
       label: "Periodic wave field sampler",
@@ -565,6 +570,7 @@ export class OceanRenderer {
       config.pitchDeg,
       cameraPosition,
       headingXZ,
+      cameraFieldOfView(config.cameraView),
     );
     const uniform = this.uniformData;
     uniform.set(camera.viewProjection, 0);
@@ -585,7 +591,10 @@ export class OceanRenderer {
       [riderPosition.x, riderSurfaceHeight, riderPosition.z, 1],
       16,
     );
-    this.riderUniformData.set([headingXZ.x, riderRoll, headingXZ.z, 0], 20);
+    this.riderUniformData.set(
+      [headingXZ.x, riderRoll, headingXZ.z, Number(config.cameraView === "first-person")],
+      20,
+    );
     this.riderUniformData.set([riderSlopeX, 0, riderSlopeZ, 0], 24);
     this.riderUniformData.set([...camera.position, 1], 28);
     this.riderUniformData.set(SUN_DIRECTION, 32);
@@ -630,7 +639,7 @@ export class OceanRenderer {
     riderPass.setBindGroup(0, this.riderBindGroup);
     riderPass.setVertexBuffer(0, this.riderVertexBuffer);
     riderPass.setIndexBuffer(this.riderIndexBuffer, "uint32");
-    riderPass.drawIndexed(this.riderIndexCount);
+    riderPass.drawIndexed(config.cameraView === "first-person" ? this.boardIndexCount : this.riderIndexCount);
     riderPass.end();
   }
 

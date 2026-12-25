@@ -50,6 +50,8 @@ export function bindControls(
   const seedInput = requireElement<HTMLInputElement>("spectrum-seed");
   const followSwell = requireElement<HTMLInputElement>("follow-swell");
   const cameraSmoothing = requireElement<HTMLInputElement>("camera-smoothing");
+  const cameraView = requireElement<HTMLSelectElement>("camera-view");
+  cameraView.value = initial.cameraView;
   seedInput.value = String(initial.seed >>> 0);
 
   const renderReadouts = (): void => {
@@ -106,6 +108,7 @@ export function bindControls(
         gamma: numeric("gamma"),
         spreadDeg: numeric("spread"),
         horizontalDisplacementFactor: numeric("horizontal-displacement-factor"),
+        cameraView: cameraView.value === "third-person" ? "third-person" : "first-person",
         cameraHeight: numeric("camera-height"),
         followSwellHeight: requireElement<HTMLInputElement>("follow-swell").checked,
         cameraHeightSmoothing: numeric("camera-smoothing"),
@@ -117,6 +120,7 @@ export function bindControls(
       };
       const resolutionChanged = next.resolution !== current.resolution;
       current = next;
+      syncCameraViewControls();
       onSettingsChanged(next, resolutionChanged);
     };
 
@@ -136,6 +140,15 @@ export function bindControls(
   for (const id of ["resolution", "debug-view", "time-scale"] as const) {
     requireElement<HTMLSelectElement>(id).addEventListener("change", () => publish(false));
   }
+  const syncCameraViewControls = (): void => {
+    const firstPerson = current.cameraView === "first-person";
+    requireElement<HTMLElement>("scene").dataset.cameraView = current.cameraView;
+    for (const id of ["camera-height-control", "follow-swell-control", "camera-height-hint", "camera-smoothing-control"]) {
+      requireElement<HTMLElement>(id).hidden = firstPerson;
+    }
+  };
+  syncCameraViewControls();
+  cameraView.addEventListener("change", () => publish(false));
   seedInput.addEventListener("change", () => publish(false));
   const syncCameraSmoothingAvailability = (): void => {
     cameraSmoothing.disabled = !followSwell.checked;
