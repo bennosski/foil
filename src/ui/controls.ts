@@ -1,4 +1,4 @@
-import type { DebugView, OceanConfig, ProbeNormalization } from "../ocean/config";
+import { cameraPitchDeg, type DebugView, type OceanConfig, type ProbeNormalization } from "../ocean/config";
 import type { FoilPhysicsConfig, FoilTelemetry } from "../physics/foilPhysics";
 import type { SwellSample } from "../ocean/swellProbe";
 
@@ -51,7 +51,9 @@ export function bindControls(
   const followSwell = requireElement<HTMLInputElement>("follow-swell");
   const cameraSmoothing = requireElement<HTMLInputElement>("camera-smoothing");
   const cameraView = requireElement<HTMLSelectElement>("camera-view");
+  const pitch = requireElement<HTMLInputElement>("pitch");
   cameraView.value = initial.cameraView;
+  pitch.value = String(cameraPitchDeg(initial));
   seedInput.value = String(initial.seed >>> 0);
 
   const renderReadouts = (): void => {
@@ -112,13 +114,18 @@ export function bindControls(
         cameraHeight: numeric("camera-height"),
         followSwellHeight: requireElement<HTMLInputElement>("follow-swell").checked,
         cameraHeightSmoothing: numeric("camera-smoothing"),
-        pitchDeg: numeric("pitch"),
+        firstPersonPitchDeg: current.cameraView === "first-person" ? numeric("pitch") : current.firstPersonPitchDeg,
+        thirdPersonPitchDeg: current.cameraView === "third-person" ? numeric("pitch") : current.thirdPersonPitchDeg,
         probeModeCount: numeric("probe-modes"),
         probeNormalization,
         timeScale: Number(requireElement<HTMLSelectElement>("time-scale").value),
         debugView,
       };
       const resolutionChanged = next.resolution !== current.resolution;
+      if (next.cameraView !== current.cameraView) {
+        pitch.value = String(cameraPitchDeg(next));
+        renderReadouts();
+      }
       current = next;
       syncCameraViewControls();
       onSettingsChanged(next, resolutionChanged);

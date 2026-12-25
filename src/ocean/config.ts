@@ -19,7 +19,8 @@ export interface OceanConfig {
   cameraHeight: number;
   followSwellHeight: boolean;
   cameraHeightSmoothing: number;
-  pitchDeg: number;
+  firstPersonPitchDeg: number;
+  thirdPersonPitchDeg: number;
   probeModeCount: number;
   probeNormalization: ProbeNormalization;
   timeScale: number;
@@ -41,9 +42,14 @@ export const DEFAULT_CONFIG: OceanConfig = {
   cameraHeight: 2.6,
   followSwellHeight: false,
   cameraHeightSmoothing: 0.25,
-  pitchDeg: 15,
+  firstPersonPitchDeg: 20,
+  thirdPersonPitchDeg: 15,
   probeModeCount: 32,
   probeNormalization: "rescaleEnergy",
   timeScale: 1,
   debugView: "shaded",
 };
+
+export function cameraPitchDeg(config: OceanConfig): number {
+  return config.cameraView === "first-person" ? config.firstPersonPitchDeg : config.thirdPersonPitchDeg;
+}

@@ -106,7 +106,7 @@ export function cameraMatrix(
   return { viewProjection: multiplyMat4(projection, view), position };
 }
 
-export function riderHeadPosition(
+export function firstPersonCameraPosition(
   riderPosition: CameraPosition,
   surfaceHeight: number,
   slopeX: number,
@@ -119,8 +119,8 @@ export function riderHeadPosition(
   const right: Vec3 = [-heading.z, 0, heading.x];
   const cos = Math.cos(roll);
   const sin = Math.sin(roll);
-  const rightScale = 0.04 * cos + 1.3 * sin;
-  const normalScale = 1.3 * cos - 0.04 * sin;
+  const rightScale = 0.04 * cos + 1.8 * sin;
+  const normalScale = 1.8 * cos - 0.04 * sin;
   return [
     riderPosition.x + right[0] * rightScale + normal[0] * normalScale,
     surfaceHeight + normal[1] * normalScale,

@@ -1,5 +1,5 @@
 import waterShader from "../ocean/shaders/water.wgsl?raw";
-import type { OceanConfig } from "../ocean/config";
+import { cameraPitchDeg, type OceanConfig } from "../ocean/config";
 import { OceanCompute } from "../ocean/gpuCompute";
 import riderShader from "./rider.wgsl?raw";
 import { cameraFieldOfView, cameraMatrix, type CameraHeading, type CameraPosition } from "./math";
@@ -250,8 +250,8 @@ function appendTorso(
 function createRiderMesh(): RiderMesh {
   const vertices: number[] = [];
   const indices: number[] = [];
-  const BOARD_WIDTH_SCALE = 1.21;
-  const BOARD_LENGTH_SCALE = 1.2;
+  const BOARD_WIDTH_SCALE = 1.4641;
+  const BOARD_LENGTH_SCALE = 1.32;
   const boardOutline: readonly (readonly [number, number])[] = [
     [0, -0.72],
     [0.025, -0.70],
@@ -567,7 +567,7 @@ export class OceanRenderer {
     const camera = cameraMatrix(
       width / height,
       cameraHeight,
-      config.pitchDeg,
+      cameraPitchDeg(config),
       cameraPosition,
       headingXZ,
       cameraFieldOfView(config.cameraView),

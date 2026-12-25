@@ -1,5 +1,5 @@
 import "./style.css";
-import { DEFAULT_CONFIG, type OceanConfig } from "./ocean/config";
+import { cameraPitchDeg, DEFAULT_CONFIG, type OceanConfig } from "./ocean/config";
 import { OceanCompute } from "./ocean/gpuCompute";
 import { OceanAudio } from "./ocean/oceanAudio";
 import {
@@ -32,7 +32,7 @@ import {
   setStatus,
   type RideStats,
 } from "./ui/controls";
-import { cameraFieldOfView, cameraMatrix, riderHeadPosition } from "./renderer/math";
+import { cameraFieldOfView, cameraMatrix, firstPersonCameraPosition } from "./renderer/math";
 
 function getCanvas(): HTMLCanvasElement {
   const element = document.querySelector("#ocean-canvas");
@@ -314,7 +314,7 @@ function getCameraViewProjection(
   const camera = cameraMatrix(
     bounds.width / bounds.height,
     height,
-    settings.pitchDeg,
+    cameraPitchDeg(settings),
     position,
     headingXZ,
     cameraFieldOfView(settings.cameraView),
@@ -523,7 +523,7 @@ function renderFrame(timestamp: number): void {
     cameraHeight = settings.cameraHeight;
     cameraHeightInitialized = true;
   }
-  const headPosition = riderHeadPosition(
+  const firstPersonPosition = firstPersonCameraPosition(
     riderVisualPosition,
     riderVisualSample.eta,
     riderVisualSample.dEtaDx,
@@ -532,9 +532,9 @@ function renderFrame(timestamp: number): void {
     riderRoll,
   );
   const activeCameraPosition = settings.cameraView === "first-person"
-    ? { x: headPosition[0], z: headPosition[2] }
+    ? { x: firstPersonPosition[0], z: firstPersonPosition[2] }
     : cameraPosition;
-  const activeCameraHeight = settings.cameraView === "first-person" ? headPosition[1] : cameraHeight;
+  const activeCameraHeight = settings.cameraView === "first-person" ? firstPersonPosition[1] : cameraHeight;
   const viewportBounds = canvas.getBoundingClientRect();
   const viewProjection = getCameraViewProjection(viewportBounds, activeCameraPosition, activeCameraHeight);
 
