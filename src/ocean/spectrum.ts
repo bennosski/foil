@@ -19,6 +19,8 @@ export interface DominantWaveMode {
 export interface InitialSpectrum {
   coefficients: Float32Array;
   dominantModes: readonly DominantWaveMode[];
+  /** Largest |x| or |z| mode number with any energy; grid rows and columns beyond it are empty. */
+  highestMode: number;
   realizedVariance: number;
   targetVariance: number;
   discreteVariance: number;
@@ -97,9 +99,10 @@ function extractDominantModes(
   coefficients: Float32Array,
   resolution: number,
   dk: number,
-): { modes: DominantWaveMode[]; realizedVariance: number } {
+): { modes: DominantWaveMode[]; highestMode: number; realizedVariance: number } {
   const modes: DominantWaveMode[] = [];
   const inverseFftScale = resolution * resolution;
+  let highestMode = 0;
   let realizedVariance = 0;
 
   for (let iz = 0; iz < resolution; iz += 1) {
@@ -113,6 +116,7 @@ function extractDominantModes(
       const energy = (2 * coefficientEnergy) / (inverseFftScale * inverseFftScale);
       if (energy <= 0) continue;
       realizedVariance += energy;
+      highestMode = Math.max(highestMode, Math.abs(mx), Math.abs(mz));
 
       if (modes.length === MAX_DOMINANT_MODES && energy <= modes[modes.length - 1].energy) {
         continue;
@@ -140,7 +144,7 @@ function extractDominantModes(
     }
   }
 
-  return { modes, realizedVariance };
+  return { modes, highestMode, realizedVariance };
 }
 
 export function buildInitialSpectrum(config: OceanConfig): InitialSpectrum {
@@ -195,16 +199,17 @@ export function buildInitialSpectrum(config: OceanConfig): InitialSpectrum {
 
   for (let index = 0; index < n * n; index += 1) {
     const variance = density[index] * normalization * dk * dk * 0.5;
-    // The pack pass divides the inverse FFT by N^2; compensate in frequency space.
+    // The column transform divides the inverse FFT by N^2; compensate in frequency space.
     const standardDeviation = Math.sqrt(variance * 0.5) * inverseFftScale;
     coefficients[index * 2] = normal() * standardDeviation;
     coefficients[index * 2 + 1] = normal() * standardDeviation;
   }
 
-  const { modes, realizedVariance } = extractDominantModes(coefficients, n, dk);
+  const { modes, highestMode, realizedVariance } = extractDominantModes(coefficients, n, dk);
   return {
     coefficients,
     dominantModes: modes,
+    highestMode,
     realizedVariance,
     targetVariance,
     discreteVariance: scaledDiscreteVariance,
