@@ -1,6 +1,6 @@
 # Foil / Ocean Lab
 
-A real-time, 2D deep-water swell prototype rendered with WebGPU. The GPU computes a directional JONSWAP spectrum, evolves it in time, applies a radix-2 2D inverse FFT, and displaces a shaded water mesh. No CPU readback is used.
+A real-time, 2D deep-water swell prototype rendered with WebGPU. The CPU builds a directional JONSWAP spectrum. The GPU evolves it in time, applies a 2D inverse FFT, and displaces a shaded water mesh. No CPU readback is used.
 
 ## Run locally
 
@@ -64,9 +64,7 @@ The procedural rider and foil use the same rider-position swell sample as the ph
 - `src/ocean/spectrum.ts`: JONSWAP and directional spreading, discrete variance normalization, seeded initial complex coefficients, and the dominant-mode table.
 - `src/ocean/swellProbe.ts`: prepared top-M mode selection and zero-readback CPU elevation/gradient sampling.
 - `src/physics/foilPhysics.ts`: along-heading gravity, hybrid drag, and fixed-step speed update.
-- `src/ocean/shaders/evolve.wgsl`: time evolution plus elevation, horizontal displacement, slopes, and displacement derivatives.
-- `src/ocean/shaders/fft.wgsl`: radix-2 inverse FFT butterflies, bit-reversed input, horizontal then vertical passes.
-- `src/ocean/shaders/pack.wgsl`: inverse-transform normalization and packing to half-float field textures.
+- `src/ocean/shaders/waves.wgsl`: two dispatches per frame. The first evolves the spectrum into elevation, horizontal displacement, slopes, and displacement derivatives, and transforms the rows. The second transforms the columns, normalizes, and packs the fields into half-float textures. Each workgroup transforms one row or column in workgroup memory, so the fields pass through a storage buffer only once per frame instead of after every FFT stage. The five horizontal-displacement fields are skipped while the displacement factor is 0.
 - `src/renderer/OceanRenderer.ts` and `src/ocean/shaders/water.wgsl`: dense center mesh with coarser lateral strips, displaced surface, FFT-derived normals, Fresnel sky reflection, sun specular, teal absorption tint, restrained crest foam, horizon fade, and debug views.
 - `src/ui/controls.ts`: spectrum, domain, camera, playback, and debug controls.
 

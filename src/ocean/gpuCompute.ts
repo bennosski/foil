@@ -1,11 +1,11 @@
-import evolveShader from "./shaders/evolve.wgsl?raw";
-import fftShader from "./shaders/fft.wgsl?raw";
-import packShader from "./shaders/pack.wgsl?raw";
+import wavesShader from "./shaders/waves.wgsl?raw";
 import type { OceanConfig } from "./config";
 import { buildInitialSpectrum, type DominantWaveMode } from "./spectrum";
 
-const FIELD_COUNT = 8;
-const WORKGROUP_SIZE = 64;
+const UNIFORM_BYTES = 32;
+const BYTES_PER_POINT = 4 * Float32Array.BYTES_PER_ELEMENT;
+// waves.wgsl fits every field in one layer without horizontal displacement, and needs two with it.
+const MAX_LAYERS = 2;
 
 function assertShaderCompiled(
   name: string,
@@ -36,32 +36,27 @@ export class OceanCompute {
 
   readonly resolution: number;
   private dominantModeTable: readonly DominantWaveMode[];
+  private highestMode: number;
   private spectrumRealizedVariance: number;
   private readonly spectrumBuffer: GPUBuffer;
-  private readonly evolvedBuffer: GPUBuffer;
-  private readonly pingBuffer: GPUBuffer;
-  private readonly pongBuffer: GPUBuffer;
-  private readonly evolveUniform: GPUBuffer;
-  private readonly packUniform: GPUBuffer;
-  private readonly evolvePipeline: GPUComputePipeline;
-  private readonly fftPipeline: GPUComputePipeline;
-  private readonly packPipeline: GPUComputePipeline;
-  private readonly evolveBindGroup: GPUBindGroup;
-  private readonly fftStages: Array<{ bindGroup: GPUBindGroup; workgroups: number }>;
-  private readonly stageUniforms: GPUBuffer[];
-  private readonly packBindGroup: GPUBindGroup;
+  private readonly rowsBuffer: GPUBuffer;
+  private readonly uniformBuffer: GPUBuffer;
+  private readonly rowsBindGroup: GPUBindGroup;
+  private readonly columnsBindGroup: GPUBindGroup;
   private readonly buffers: GPUBuffer[];
   private readonly textures: GPUTexture[];
 
   private constructor(
     private readonly device: GPUDevice,
     private config: OceanConfig,
+    private readonly rowsPipeline: GPUComputePipeline,
+    private readonly columnsPipeline: GPUComputePipeline,
   ) {
     this.resolution = config.resolution;
     const count = this.resolution * this.resolution;
-    const fieldsBytes = count * FIELD_COUNT * 2 * Float32Array.BYTES_PER_ELEMENT;
     const initialSpectrum = buildInitialSpectrum(config);
     this.dominantModeTable = initialSpectrum.dominantModes;
+    this.highestMode = initialSpectrum.highestMode;
     this.spectrumRealizedVariance = initialSpectrum.realizedVariance;
     const h0 = initialSpectrum.coefficients;
 
@@ -72,84 +67,16 @@ export class OceanCompute {
       true,
     );
     device.queue.writeBuffer(this.spectrumBuffer, 0, h0);
-    this.evolvedBuffer = createStorageBuffer(device, "Evolved frequency fields", fieldsBytes);
-    this.pingBuffer = createStorageBuffer(device, "FFT ping", fieldsBytes);
-    this.pongBuffer = createStorageBuffer(device, "FFT pong", fieldsBytes);
-    this.evolveUniform = device.createBuffer({
-      label: "Wave evolution parameters",
-      size: 48,
+    this.rowsBuffer = createStorageBuffer(
+      device,
+      "Transformed wave rows",
+      count * BYTES_PER_POINT * MAX_LAYERS,
+    );
+    this.uniformBuffer = device.createBuffer({
+      label: "Wave parameters",
+      size: UNIFORM_BYTES,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
-    this.packUniform = device.createBuffer({
-      label: "FFT packing parameters",
-      size: 32,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    });
-
-    const evolveModule = device.createShaderModule({ label: "Wave evolution", code: evolveShader });
-    const fftModule = device.createShaderModule({ label: "Radix-2 inverse FFT", code: fftShader });
-    const packModule = device.createShaderModule({ label: "FFT texture packing", code: packShader });
-
-    this.evolvePipeline = device.createComputePipeline({
-      label: "Evolve wave spectrum",
-      layout: "auto",
-      compute: { module: evolveModule },
-    });
-    this.fftPipeline = device.createComputePipeline({
-      label: "Inverse FFT butterfly",
-      layout: "auto",
-      compute: { module: fftModule },
-    });
-    this.packPipeline = device.createComputePipeline({
-      label: "Pack wave fields",
-      layout: "auto",
-      compute: { module: packModule },
-    });
-
-    this.evolveBindGroup = device.createBindGroup({
-      label: "Wave evolution bindings",
-      layout: this.evolvePipeline.getBindGroupLayout(0),
-      entries: [
-        { binding: 0, resource: { buffer: this.spectrumBuffer } },
-        { binding: 1, resource: { buffer: this.evolvedBuffer } },
-        { binding: 2, resource: { buffer: this.evolveUniform } },
-      ],
-    });
-
-    this.fftStages = [];
-    this.stageUniforms = [];
-    let source = this.evolvedBuffer;
-    let destination = this.pingBuffer;
-    let stageIndex = 0;
-    for (const axis of [0, 1]) {
-      for (let span = 2; span <= this.resolution; span *= 2) {
-        const stageUniform = device.createBuffer({
-          label: `FFT stage ${stageIndex} parameters`,
-          size: 16,
-          usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-        });
-        this.stageUniforms.push(stageUniform);
-        const stageParams = new Uint32Array([this.resolution, span, axis, FIELD_COUNT]);
-        device.queue.writeBuffer(stageUniform, 0, stageParams);
-
-        const bindGroup = device.createBindGroup({
-          label: `FFT ${axis === 0 ? "horizontal" : "vertical"} stage ${span}`,
-          layout: this.fftPipeline.getBindGroupLayout(0),
-          entries: [
-            { binding: 0, resource: { buffer: source } },
-            { binding: 1, resource: { buffer: destination } },
-            { binding: 2, resource: { buffer: stageUniform } },
-          ],
-        });
-        this.fftStages.push({
-          bindGroup,
-          workgroups: Math.ceil((count * FIELD_COUNT) / 2 / WORKGROUP_SIZE),
-        });
-        source = destination;
-        destination = destination === this.pingBuffer ? this.pongBuffer : this.pingBuffer;
-        stageIndex += 1;
-      }
-    }
 
     this.displacementTexture = device.createTexture({
       label: "Displacement and slope fields",
@@ -163,47 +90,48 @@ export class OceanCompute {
       format: "rgba16float",
       usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
     });
-    this.packBindGroup = device.createBindGroup({
-      label: "Packed wave texture bindings",
-      layout: this.packPipeline.getBindGroupLayout(0),
+
+    this.rowsBindGroup = device.createBindGroup({
+      label: "Wave row bindings",
+      layout: this.rowsPipeline.getBindGroupLayout(0),
       entries: [
-        { binding: 0, resource: { buffer: source } },
-        { binding: 1, resource: this.displacementTexture.createView() },
-        { binding: 2, resource: this.derivativeTexture.createView() },
-        { binding: 3, resource: { buffer: this.packUniform } },
+        { binding: 0, resource: { buffer: this.uniformBuffer } },
+        { binding: 1, resource: { buffer: this.spectrumBuffer } },
+        { binding: 2, resource: { buffer: this.rowsBuffer } },
+      ],
+    });
+    this.columnsBindGroup = device.createBindGroup({
+      label: "Wave column bindings",
+      layout: this.columnsPipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: this.uniformBuffer } },
+        { binding: 3, resource: { buffer: this.rowsBuffer } },
+        { binding: 4, resource: this.displacementTexture.createView() },
+        { binding: 5, resource: this.derivativeTexture.createView() },
       ],
     });
 
-    const packParams = new Uint32Array(8);
-    packParams[0] = this.resolution;
-    device.queue.writeBuffer(this.packUniform, 0, packParams);
-
-    this.buffers = [
-      this.spectrumBuffer,
-      this.evolvedBuffer,
-      this.pingBuffer,
-      this.pongBuffer,
-      this.evolveUniform,
-      this.packUniform,
-      ...this.stageUniforms,
-    ];
+    this.buffers = [this.spectrumBuffer, this.rowsBuffer, this.uniformBuffer];
     this.textures = [this.displacementTexture, this.derivativeTexture];
   }
 
   static async create(device: GPUDevice, config: OceanConfig): Promise<OceanCompute> {
-    const modules = [
-      ["Evolution", evolveShader],
-      ["FFT", fftShader],
-      ["Packing", packShader],
-    ] as const;
-    const compilation = await Promise.all(
-      modules.map(async ([name, code]) => {
-        const module = device.createShaderModule({ label: name, code });
-        return { name, info: await module.getCompilationInfo() };
+    const module = device.createShaderModule({ label: "Wave evolution and inverse FFT", code: wavesShader });
+    assertShaderCompiled("Wave", await module.getCompilationInfo());
+    const constants = { N: config.resolution };
+    const [rowsPipeline, columnsPipeline] = await Promise.all([
+      device.createComputePipelineAsync({
+        label: "Evolve waves and transform rows",
+        layout: "auto",
+        compute: { module, entryPoint: "transformRows", constants },
       }),
-    );
-    for (const { name, info } of compilation) assertShaderCompiled(name, info);
-    return new OceanCompute(device, config);
+      device.createComputePipelineAsync({
+        label: "Transform columns and pack wave fields",
+        layout: "auto",
+        compute: { module, entryPoint: "transformColumns", constants },
+      }),
+    ]);
+    return new OceanCompute(device, config, rowsPipeline, columnsPipeline);
   }
 
   get dominantModes(): readonly DominantWaveMode[] {
@@ -228,6 +156,7 @@ export class OceanCompute {
     this.config = config;
     const spectrum = buildInitialSpectrum(config);
     this.dominantModeTable = spectrum.dominantModes;
+    this.highestMode = spectrum.highestMode;
     this.spectrumRealizedVariance = spectrum.realizedVariance;
     this.device.queue.writeBuffer(this.spectrumBuffer, 0, spectrum.coefficients);
   }
@@ -237,29 +166,25 @@ export class OceanCompute {
     time: number,
     horizontalDisplacementFactor: number,
   ): void {
-    const uniform = new ArrayBuffer(48);
+    const uniform = new ArrayBuffer(UNIFORM_BYTES);
     const view = new DataView(uniform);
-    view.setUint32(0, this.resolution, true);
-    view.setFloat32(4, this.config.tileSize, true);
-    view.setFloat32(8, 9.81, true);
-    view.setFloat32(12, time, true);
-    view.setFloat32(16, horizontalDisplacementFactor, true);
-    this.device.queue.writeBuffer(this.evolveUniform, 0, uniform);
+    view.setFloat32(0, this.config.tileSize, true);
+    view.setFloat32(4, 9.81, true);
+    view.setFloat32(8, time, true);
+    view.setFloat32(12, horizontalDisplacementFactor, true);
+    view.setUint32(16, this.highestMode, true);
+    this.device.queue.writeBuffer(this.uniformBuffer, 0, uniform);
 
+    const rows = Math.min(2 * this.highestMode + 1, this.resolution);
+    const layers = horizontalDisplacementFactor === 0 ? 1 : MAX_LAYERS;
     const pass = encoder.beginComputePass({ label: "Ocean spectrum and inverse FFT" });
-    pass.setPipeline(this.evolvePipeline);
-    pass.setBindGroup(0, this.evolveBindGroup);
-    pass.dispatchWorkgroups(Math.ceil((this.resolution * this.resolution) / WORKGROUP_SIZE));
+    pass.setPipeline(this.rowsPipeline);
+    pass.setBindGroup(0, this.rowsBindGroup);
+    pass.dispatchWorkgroups(rows, layers);
 
-    pass.setPipeline(this.fftPipeline);
-    for (const stage of this.fftStages) {
-      pass.setBindGroup(0, stage.bindGroup);
-      pass.dispatchWorkgroups(stage.workgroups);
-    }
-
-    pass.setPipeline(this.packPipeline);
-    pass.setBindGroup(0, this.packBindGroup);
-    pass.dispatchWorkgroups(Math.ceil((this.resolution * this.resolution) / WORKGROUP_SIZE));
+    pass.setPipeline(this.columnsPipeline);
+    pass.setBindGroup(0, this.columnsBindGroup);
+    pass.dispatchWorkgroups(this.resolution, layers);
     pass.end();
   }
 
